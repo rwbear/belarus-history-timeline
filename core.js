@@ -117,7 +117,7 @@ A.glider=box=>{
 /* плавная прокрутка страницы, жест пользователя её отменяет */
 let sr=0;const halt=()=>{cancelAnimationFrame(sr);sr=0;};
 ['wheel','touchstart','pointerdown'].forEach(e=>addEventListener(e,halt,{passive:true}));
-A.scroll=to=>{halt();const max=document.documentElement.scrollHeight-innerHeight;to=Math.max(0,Math.min(max,to));
+A.scroll=(to,grow)=>{halt();const max=document.documentElement.scrollHeight-innerHeight;to=Math.max(0,grow?to:Math.min(max,to));
   const from=scrollY,t0=performance.now();if(still()||Math.abs(to-from)<2){scrollTo(0,to);return;}
   const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/520));scrollTo(0,from+(to-from)*(1-Math.pow(1-k,4)));sr=k<1?requestAnimationFrame(f):0;};sr=requestAnimationFrame(f);};
 })();

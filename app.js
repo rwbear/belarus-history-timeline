@@ -22,6 +22,7 @@ track.innerHTML=html;
 const width=x+320;
 track.style.setProperty('--w',width+'px');
 const items=[...track.children];
+const years=items.filter(e=>e.classList.contains('year')),pin=$('pin');
 const els=items.filter(e=>e.classList.contains('node'));
 const periodEls=periods.map((_,i)=>$('p'+(i+1)));
 els.forEach((el,i)=>nodes[i].el=el);
@@ -64,6 +65,12 @@ function update(){
   const mark=W?stage.scrollLeft+stage.clientWidth*.35:innerHeight*.35;
   let lo=0,hi=nodes.length-1;
   while(lo<hi){const m=(lo+hi+1)>>1;const v=W?nodes[m].x:els[m].getBoundingClientRect().top;if(v<=mark)lo=m;else hi=m-1;}
+  if(!W){
+    /* один закреплённый год вместо двухсот */
+    const line=pin.offsetTop||topH()+4;let a=-1,b=years.length-1;
+    while(a<b){const m=(a+b+1)>>1;if(years[m].getBoundingClientRect().top<=line)a=m;else b=m-1;}
+    const t=a<0?'':years[a].textContent;if(pin.textContent!==t)pin.textContent=t;
+  }
   let k=lo;
   if(cur&&W)k=cur.i;
   let n=nodes[k];
@@ -206,8 +213,12 @@ function find(){
   list.scrollTop=0;
 }
 let sT=0;
-function openSearch(){clearTimeout(sT);box.hidden=false;void box.offsetWidth;box.classList.add('open');input.value='';find();input.focus({preventScroll:true});}
-function closeSearch(){if(box.hidden)return;box.classList.remove('open');input.blur();sT=setTimeout(()=>box.hidden=true,calm.matches?0:200);}
+/* клавиатура телефона не должна закрывать результаты */
+const vv=window.visualViewport;
+const fit=()=>{if(!vv||box.hidden)return;box.style.setProperty('--vh',vv.height+'px');box.style.top=vv.offsetTop+'px';};
+vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
+function openSearch(){clearTimeout(sT);box.hidden=false;document.documentElement.classList.add('lock');fit();void box.offsetWidth;box.classList.add('open');input.value='';find();input.focus({preventScroll:true});}
+function closeSearch(){if(box.hidden)return;box.classList.remove('open');document.documentElement.classList.remove('lock');input.blur();sT=setTimeout(()=>box.hidden=true,calm.matches?0:200);}
 function pick(k){const r=res[k];if(!r)return;closeSearch();const h='#/e/'+r.n.events[0].id;location.hash===h?open(r.n.i):location.hash=h;}
 $('find').onclick=openSearch;$('qclose').onclick=()=>{closeSearch();$('find').focus();};
 input.addEventListener('input',find);
@@ -242,6 +253,8 @@ const relayout=()=>{if(cur&&wide.matches&&document.body.dataset.view==='line')op
 wide.addEventListener('change',()=>{railLabels();const i=cur?.i;close();if(i!=null&&document.body.dataset.view==='line')open(i);queue();});
 let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(wide.matches)relayout();else queue();},150);});
 
+history.scrollRestoration='manual';
+addEventListener('pagehide',()=>{try{sessionStorage.setItem('bh.y',Math.round(document.body.dataset.view==='line'?pos():A.line.saved));}catch{}});
 A.line={
   show(id,smooth){
     const hit=id&&nodes.find(n=>n.events.some(e=>e.id===id));
@@ -249,6 +262,8 @@ A.line={
     queue();
   },
   saved:0,
+  /* Safari выгружает вкладки: место в ленте возвращаем после перезагрузки */
+  boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
   leave(){this.saved=pos();},
   back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}
 };
