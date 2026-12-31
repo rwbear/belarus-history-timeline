@@ -102,13 +102,11 @@ let cur=null,panel=null,moved=[];
 function content(n){
   const long=n.date.includes('/')?label(n.date):one(n.date,true);
   const ex=A.excerpts(n),qs=[...new Set(n.events.flatMap(e=>e.q))];
-  const src=new Map();n.events.forEach(e=>e.sources.forEach(s=>src.set(s.label+(s.url||''),s)));
-  return `<div class="panel-in"><div class="panel-head"><div><p class="s-era">${esc(periods[n.period-1])}</p><h2 class="s-date">${long}</h2></div>
-    <div class="panel-nav"><button type="button" class="ib" data-go="-1" aria-label="Предыдущая дата"${n.i?'':' disabled'}>←</button><button type="button" class="ib" data-go="1" aria-label="Следующая дата"${n.i<nodes.length-1?'':' disabled'}>→</button><button type="button" class="ib" data-go="0" aria-label="Свернуть">✕</button></div></div>
+  const at='/'+n.events[0].id;
+  return `<div class="panel-in"><div class="panel-head"><p class="s-era">${esc(periods[n.period-1])}</p><h2 class="s-date">${long}</h2></div>
     <div class="cols"><div>${n.events.map(e=>`<article class="ev"><p>${esc(e.text)}</p>${e.note?`<p class="note">${esc(e.note)}</p>`:''}</article>`).join('')}
-      ${ex.length?`<h3>Из ответа</h3>${ex.map(f=>`<a class="quote" href="#/q/${f.q}">${esc(A.plain(f.text))}<small>Вопрос ${f.q}</small></a>`).join('')}`:''}</div>
-    <div><h3>${qs.length>1?'Входит в вопросы':'Входит в вопрос'}</h3>${qs.map(q=>`<a class="ask" href="#/q/${q}"><strong>Вопрос ${q}</strong><span>${esc(questions[q-1])}</span></a>`).join('')}
-      <p class="src">Источник: ${[...src.values()].map(s=>s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label==='web'?new URL(s.url).hostname.replace(/^www\./,''):s.label)}</a>`:esc(s.label)).join('; ')}</p></div></div></div>`;
+      ${ex.length?`<h3>Из ответа</h3>${ex.map(f=>`<a class="quote" href="#/q/${f.q}${at}">${esc(f.text)}<small>Вопрос ${f.q}</small></a>`).join('')}`:''}</div>
+    <div><h3>${qs.length>1?'Входит в вопросы':'Входит в вопрос'}</h3>${qs.map(q=>`<a class="ask" href="#/q/${q}${at}"><strong>Вопрос ${q}</strong><span>${esc(questions[q-1])}</span></a>`).join('')}</div></div></div>`;
 }
 function part(from,by){
   moved.forEach(el=>el.style.translate='');
@@ -134,14 +132,14 @@ function open(i,instant){
     part(n.x,W-70);
     track.style.width=(width+W)+'px';
     void panel.offsetWidth;panel.classList.add('open');
-    glide(n.x-28-(stage.clientWidth-W)/2);
+    (instant?setPos:glide)(n.x-28-(stage.clientWidth-W)/2);
   }else{
     n.el.appendChild(panel);
     /* закрытая выше панель не должна сдвигать экран */
     if(!instant)scrollBy(0,n.el.getBoundingClientRect().top-prevTop);
     if(!same){void panel.offsetWidth;}
     panel.classList.add('open');
-    glide(scrollY+n.el.getBoundingClientRect().top-topH()-8);
+    (instant?setPos:glide)(scrollY+n.el.getBoundingClientRect().top-topH()-36);
   }
   try{history.replaceState(null,'','#/e/'+n.events[0].id);}catch{}
   queue();
@@ -158,12 +156,14 @@ function close(){
   queue();
 }
 track.addEventListener('click',e=>{
-  const go=e.target.closest('[data-go]');
-  if(go){const s=+go.dataset.go;s?open(cur.i+s):close();return;}
+  if(e.target.closest('.panel-head')){close();return;}
   if(e.target.closest('.panel'))return;
   const li=e.target.closest('.node');if(!li||dragged){dragged=false;return;}
   const i=+li.dataset.i;cur&&cur.i===i?close():open(i);
 });
+
+/* щелчок по пустому месту сворачивает дату */
+stage.addEventListener('click',e=>{if(cur&&wide.matches&&!dragged&&!e.target.closest('.node,.panel'))close();});
 
 /* поиск */
 const box=$('search'),input=$('q'),list=$('results'),hint=$('hint');
@@ -243,14 +243,13 @@ wide.addEventListener('change',()=>{railLabels();const i=cur?.i;close();if(i!=nu
 let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(wide.matches)relayout();else queue();},150);});
 
 A.line={
-  show(id){
+  show(id,smooth){
     const hit=id&&nodes.find(n=>n.events.some(e=>e.id===id));
-    if(hit)requestAnimationFrame(()=>open(hit.i,true));
-    
+    if(hit)open(hit.i,!smooth);
     queue();
   },
   saved:0,
   leave(){this.saved=pos();},
-  back(){requestAnimationFrame(()=>{setPos(this.saved);if(cur&&wide.matches)open(cur.i);queue();});}
+  back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}
 };
 })();

@@ -44,26 +44,80 @@ A.parse=md=>{const secs=[];let cur=null;
   return secs;};
 A.html=s=>s.blocks.map(b=>b.t==='p'?`<p>${inline(b.text)}</p>`:`<${b.t}>${b.items.map(i=>`<li>${inline(i)}</li>`).join('')}</${b.t}>`).join('');
 
-/* фрагменты ответов, где упомянута эта дата */
-const cache={};
-const lines=q=>cache[q]||(cache[q]=A.parse(A.answers[q]||'').filter(s=>s.title!=='Источники')
-  .flatMap(s=>s.blocks.flatMap(b=>b.t==='p'?b.text.split(/(?<=\.)(?<!(?:^|[\s(])[А-ЯЁ]\.)\s+(?=[А-ЯЁ«])/):b.items).map(t=>({t,title:s.title}))));
-const stems=s=>new Set((s.toLowerCase().replace(/ё/g,'е').match(/[а-я]{5,}/g)||[]).map(w=>w.slice(0,5))
-  .filter(w=>!['белар','респу','белор','отнош','между','года,','котор'].includes(w)));
-A.excerpts=n=>{
-  const [y,m,d]=n.date.split('/')[0].split('-').map(Number);
-  const ev=stems(n.events.map(e=>e.text).join(' ')),qs=[...new Set(n.events.flatMap(e=>e.q))],found=[];
-  for(const q of qs)for(const l of lines(q)){
-    const t=l.t.toLowerCase(),hasY=t.includes(String(y));let s=0;
-    if(d&&t.includes(`${d} ${MG[m-1]}`)&&(hasY||!/\d{4}/.test(t)))s=12;
-    else if(m&&hasY&&(t.includes(MN[m-1].toLowerCase())||t.includes(MG[m-1])))s=5;
-    else if(hasY)s=1;
-    if(!s)continue;
-    let o=0;stems(t).forEach(w=>ev.has(w)&&o++);
-    if((s===1&&o<1)||(s===5&&o<1))continue;
-    found.push({q,text:l.t,s:s+o*2});}
-  found.sort((a,b)=>b.s-a.s);
-  const seen=new Set();return found.filter(f=>!seen.has(f.text)&&seen.add(f.text)).slice(0,2);
-};
 A.plain=s=>s.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
+
+/* даты в тексте ответа: один разбор и для страницы, и для сборки связей */
+const MR=MG.join('|'),MX=MN.map(m=>m.toLowerCase()).join('|')+'|январе|феврале|марте|апреле|мае|июне|июле|августе|сентябре|октябре|ноябре|декабре|'+MR;
+const DR=new RegExp(`(?<!\\d)(\\d{1,2})(?:(?:[–-]| и )(\\d{1,2}))? (${MR})(?: (\\d{4}))?|(?<![а-яё])(${MX}) (\\d{4})|(?<![\\d.,])((?:9|1\\d|20)\\d{2})(?:[–-](\\d{4}|\\d{2}(?!\\d)))?(?![\\d%]|[.,]\\d| (?:млн|млрд|тыс|км|долл|человек))`,'gi');
+const MS=['янв','фев','мар','апр','ма','июн','июл','авг','сен','окт','ноя','дек'];
+const mon=w=>MS.findIndex(s=>w.toLowerCase().startsWith(s))+1;
+A.dates=s=>{const out=[];let m;DR.lastIndex=0;
+  while((m=DR.exec(s))){const o={at:m.index,end:m.index+m[0].length};
+    if(m[1]){o.d=+(m[1]);o.d2=m[2]?+m[2]:0;o.mo=mon(m[3]);
+      /* год может стоять дальше: «25 и 30 августа 1991» или в начале фразы */
+      o.y=m[4]?+m[4]:+(s.slice(o.end).match(/^[^.;]{0,60}?((?:1\d|20)\d{2})/)||s.slice(0,o.at).match(/.*?((?:1\d|20)\d{2})(?!.*(?:1\d|20)\d{2})/)||[])[1]||0;}
+    else if(m[5]){o.mo=mon(m[5]);o.y=+m[6];}
+    else{o.y=+m[7];if(m[8])o.y2=m[8].length===2?+(m[7].slice(0,2)+m[8]):+m[8];}
+    out.push(o);}
+  return out;};
+/* текстовые блоки ответа в порядке показа, без источников */
+A.blocks=q=>{const s=A.parse(A.answers[q]).filter(x=>x.title!=='Источники');
+  const short=s.filter(x=>x.title==='Коротко'),rest=s.filter(x=>x.title!=='Коротко');
+  return [...short,...rest].flatMap(x=>x.blocks.flatMap(b=>(b.items||[b.text]).map(A.plain)));};
+
+/* предложение вокруг даты; hard — делить и по «;» */
+const STOP=/(^|[\s(])([А-ЯЁ]|гг?|вв?|млн|млрд|долл|тыс)$/;
+A.sentence=(txt,t,hard)=>{
+  let from=0,to=txt.length;
+  for(const x of hard?['. ','; ']:['. ']){
+    let p=t.at;while((p=txt.lastIndexOf(x,p-1))>0){if(x==='; '||!STOP.test(txt.slice(0,p))){from=Math.max(from,p+1);break;}}
+    p=t.end-1;while((p=txt.indexOf(x,p+1))>=0){if(x==='; '||!STOP.test(txt.slice(0,p))){to=Math.min(to,p+1);break;}}
+  }
+  return txt.slice(from,to).trim();};
+/* фрагменты ответов, где говорится именно об этой дате */
+A.excerpts=n=>{
+  const out=[],seen=new Set();
+  for(const q of new Set(n.events.flatMap(e=>e.q))){
+    const i=A.group(A.ofQ(q)).findIndex(m=>m.period===n.period&&m.date===n.date);let k=0;const hit=[];
+    for(const txt of A.blocks(q))for(const t of A.dates(txt))if(window.LINKS[q][k++].includes(i))hit.push(A.sentence(txt,t));
+    /* краткая версия идёт первой, полная говорит больше */
+    const best=hit.sort((a,b)=>b.length-a.length).find(s=>!seen.has(s));
+    if(best){seen.add(best);out.push({q,text:best});}
+  }
+  return out.slice(0,3);};
+
+/* ---------- движение ---------- */
+const EASE='cubic-bezier(.22,1,.36,1)';
+A.EASE=EASE;
+const still=()=>A.calm.matches;
+A.move=(el,from,opt={})=>still()?null:el.animate([{...from},{opacity:1,transform:'none',filter:'none'}],{duration:380,easing:EASE,fill:'backwards',...opt});
+/* старое уходит, новое приходит с небольшим сдвигом по очереди */
+const turns=new WeakMap();
+A.swap=async(el,change,{x=0,y=8}={})=>{
+  const my=(turns.get(el)||0)+1;turns.set(el,my);
+  if(!still()&&el.childElementCount){
+    el.inert=true;
+    const o=el.animate([{opacity:1,transform:'none',filter:'none'},{opacity:0,transform:`translate(${-x}px,${-y}px)`,filter:'blur(4px)'}],{duration:130,easing:'ease-in',fill:'forwards'});
+    await o.finished.catch(()=>{});o.cancel();
+    if(turns.get(el)!==my)return false;
+  }
+  el.inert=false;change();
+  [...el.children].filter(c=>!c.hidden).flatMap(c=>c.hasAttribute('data-each')?[...c.children]:[c]).slice(0,14)
+    .forEach((c,i)=>A.move(c,{opacity:0,transform:`translate(${x}px,${y}px)`,filter:'blur(4px)'},{delay:i*28}));
+  return true;};
+A.say=(el,text)=>{if(el.textContent===text)return;el.textContent=text;A.move(el,{opacity:0,transform:'translateY(7px)',filter:'blur(3px)'},{duration:320});};
+/* белая подложка едет к выбранному пункту */
+A.glider=box=>{
+  const a=box.querySelector('.on,[aria-pressed=true]');let g=box.querySelector('.glide');
+  const fresh=!g;if(fresh){g=document.createElement('span');g.className='glide';g.setAttribute('aria-hidden','true');box.prepend(g);}
+  if(!a||!a.offsetWidth)return;
+  if(fresh||!g.style.width)g.style.transition='none';
+  g.style.width=a.offsetWidth+'px';g.style.height=a.offsetHeight+'px';g.style.transform=`translate(${a.offsetLeft}px,${a.offsetTop}px)`;
+  if(g.style.transition){void g.offsetWidth;g.style.transition='';}};
+/* плавная прокрутка страницы, жест пользователя её отменяет */
+let sr=0;const halt=()=>{cancelAnimationFrame(sr);sr=0;};
+['wheel','touchstart','pointerdown'].forEach(e=>addEventListener(e,halt,{passive:true}));
+A.scroll=to=>{halt();const max=document.documentElement.scrollHeight-innerHeight;to=Math.max(0,Math.min(max,to));
+  const from=scrollY,t0=performance.now();if(still()||Math.abs(to-from)<2){scrollTo(0,to);return;}
+  const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/520));scrollTo(0,from+(to-from)*(1-Math.pow(1-k,4)));sr=k<1?requestAnimationFrame(f):0;};sr=requestAnimationFrame(f);};
 })();
