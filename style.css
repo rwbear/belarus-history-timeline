@@ -49,8 +49,9 @@ ul,ol{list-style:none}
 /* phone: vertical */
 .stage{padding:calc(var(--top) + 8px) 0 112px}
 .tabs{display:none}
-.track{position:relative}
-.track::before{content:"";position:absolute;left:23px;top:0;bottom:0;width:1px;background:var(--line2)}
+.track{position:relative;z-index:1}
+.axis{position:fixed;left:23px;top:0;width:1px;height:100lvh;background:var(--line2);transform-origin:50% 0;pointer-events:none}
+.node::before{content:"";position:absolute;left:29px;top:23px;width:13px;height:1px;background:var(--line);transform-origin:0 50%;pointer-events:none}
 .period{position:relative;padding:56px 20px 24px 52px}
 .period:first-child{padding-top:24px}
 .period small{display:block;font-size:13px;color:var(--t3);margin-bottom:6px}
@@ -65,9 +66,8 @@ ul,ol{list-style:none}
 .node .d{display:inline-block;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3;padding:2px 8px;margin-left:-8px;border-radius:999px;transition:background .25s,color .25s}
 .node .x{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:14px;line-height:1.45;color:var(--t2);margin-top:4px;max-width:60ch;transition:color .25s;overflow-wrap:anywhere}
 .node .m{display:block;font-size:12px;color:var(--t3);margin-top:4px}
-.node .panel{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .4s var(--ease),opacity .3s}
-.node .panel.open{grid-template-rows:1fr;opacity:1}
-.node .panel-in{overflow:hidden;min-height:0;margin:0 12px 12px 40px}
+/* отступ внутри панели, чтобы её высота была точной */
+.node .panel{padding:0 12px 12px 40px}
 .node .panel-in{padding:16px}
 .node .s-date{font-size:24px}
 .node .cols{overflow-wrap:break-word}
@@ -78,7 +78,7 @@ ul,ol{list-style:none}
 .rail{position:fixed;inset:auto 0 0;z-index:8;display:flex;gap:3px;padding:8px 16px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 .rail button{flex:1;min-width:0;height:48px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;text-align:left}
 .rail i{display:block;width:100%;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
-.rail i b{display:block;height:100%;background:var(--t);transform-origin:left;transform:scaleX(0)}
+.rail i b{display:block;height:100%;background:var(--t);transform-origin:left;transform:scaleX(0);transition:transform .4s var(--ease)}
 .rail span{font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.2;transition:color .25s;font-variant-numeric:tabular-nums}
 .rail button.on span{color:var(--t)}
 
@@ -107,7 +107,7 @@ a{color:inherit}
 
 /* вкладки */
 .glide{position:absolute;left:0;top:0;border-radius:7px;background:var(--t);transition:transform .42s var(--ease),width .42s var(--ease),height .42s var(--ease)}
-.tabs{position:relative;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px}
+.tabs{position:relative;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px}
 .tabs a{position:relative;display:flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border-radius:7px;font-size:14px;color:var(--t2);text-decoration:none;transition:background .25s,color .25s}
 .tabs a.on{color:var(--inv)}
 
@@ -167,7 +167,7 @@ a{color:inherit}
 .strip-scroll{position:relative;height:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
 .strip-scroll::-webkit-scrollbar{display:none}
 .strip-track{position:relative;display:flex;height:100%;width:max(100%,calc(var(--n)*148px + 40px));padding:0 20px}
-.strip-track::before{content:"";position:absolute;left:0;right:0;top:12px;height:1px;background:var(--line2)}
+.strip-line{position:absolute;left:0;right:0;top:12px;height:1px;background:var(--line2);transform-origin:0 50%}
 .strip-track li{position:relative;flex:1 0 148px;max-width:220px}
 .strip-track li i{position:absolute;left:0;top:8px;width:8px;height:8px;border-radius:50%;background:var(--bg);border:1px solid var(--t2);pointer-events:none;transition:transform .3s var(--ease),background .25s}
 .strip-track button{position:absolute;left:-8px;top:0;width:148px;height:100%;padding:24px 8px 0;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
@@ -285,16 +285,17 @@ a{color:inherit}
   .now span:not(:empty)::before{content:none}
   .top{padding:0 32px;right:auto;width:100vw}
   .top h1{font-size:17px}
-  .tabs{display:flex}
+  .tabs{display:grid}
   .tabs a{min-width:96px}
   .find{margin-left:auto}
   .top>.find{flex:1 0 0;max-width:max-content}
-  .stage{position:fixed;inset:80px 0 80px;padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab}
+  .stage{position:fixed;z-index:1;inset:80px 0 80px;padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab}
   .stage::-webkit-scrollbar{display:none}
   .stage.drag{cursor:grabbing;user-select:none}
   .track{position:relative;height:100%;width:var(--w);transition:translate .45s var(--ease)}
-  .stage.opened .track{translate:0 calc(64px - 50%)}
-  .track::before{left:0;right:0;top:50%;bottom:auto;width:auto;height:1px}
+  .stage.opened .track{translate:0 calc(144px - 50vh)}
+  .axis{left:0;top:50%;width:100%;height:1px;transform-origin:0 50%}
+  .stage.opened+.axis{translate:0 calc(144px - 50vh)}
   .period,.year,.node{position:absolute;left:var(--x)}
   .slide{transition:translate .45s var(--ease)}
   .period,.period:first-child{top:0;bottom:0;width:300px;padding:0;pointer-events:none}
@@ -306,18 +307,18 @@ a{color:inherit}
   .node{top:50%;width:0;height:0}
   .node .dot{left:-4px;top:-4px}
   .node>button{position:absolute;left:-12px;width:218px;padding:6px 12px;min-height:0;border-radius:10px;transition:opacity .25s}
-  .node>button::before{content:"";position:absolute;left:12px;width:1px;background:var(--line);height:24px}
+  .node::before{left:0;top:auto;width:1px;height:24px}
   .node.up>button{bottom:28px}
-  .node.up>button::before{top:100%}
+  .node.up::before{bottom:4px;transform-origin:50% 100%}
   .node.down>button{top:28px}
-  .node.down>button::before{bottom:100%}
+  .node.down::before{top:4px;transform-origin:50% 0}
   .node .x{font-size:14px}
   /* при раскрытии над линией остаются только даты */
   .node::after{content:attr(data-d);position:absolute;left:-12px;bottom:12px;white-space:nowrap;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none;transition:opacity .25s;max-width:112px;overflow:hidden;text-overflow:ellipsis}
-  .opened .node::after{opacity:.7;pointer-events:auto;cursor:pointer}
-  .opened .node.sel::after{opacity:1;background:var(--t);color:var(--inv)}
-  .opened .node>button{opacity:0;pointer-events:none}
-  .opened .period div{opacity:0}
+  .stage.opened .node.in::after{opacity:.7;pointer-events:auto;cursor:pointer}
+  .stage.opened .node.sel::after{opacity:1;background:var(--t);color:var(--inv)}
+  .stage.opened .track .node.near>button{opacity:0;pointer-events:none}
+  .stage.opened .track .node.near::before,.stage.opened .track .period.near>div{opacity:0}
   .track>.panel{position:absolute;top:calc(50% + 28px);z-index:3;clip-path:inset(0 100% 100% 0 round 12px);opacity:0;transition:clip-path .5s var(--ease),opacity .3s}
   .track>.panel.open{clip-path:inset(-12px -12px -12px -12px round 12px);opacity:1}
   .track>.panel::before{content:"";position:absolute;left:28px;top:-24px;height:24px;width:1px;background:var(--t)}
@@ -333,7 +334,7 @@ a{color:inherit}
   .rest li{grid-template-columns:160px 1fr}
   .strip .veil{inset:-120px 0 0}
   .strip-track{width:max(100%,calc(var(--n)*92px + 142px));padding:0 32px}
-  .strip-track::before{top:50%}
+  .strip-line{top:calc((100% - env(safe-area-inset-bottom))/2)}
   .strip-track li{flex:1 0 92px}
   .strip-track li:last-child{min-width:170px}
   .strip-track li i{top:calc(50% - 4px)}
@@ -344,7 +345,7 @@ a{color:inherit}
 @media (min-width:900px) and (min-height:760px){
   .node .x{-webkit-line-clamp:5}
   .node.up>button{bottom:44px}.node.down>button{top:44px}
-  .node>button::before{height:40px}
+  .node::before{height:40px}
 }
 @media (hover:hover){
   .node>button:hover .x,.quote:hover{color:var(--t)}
@@ -367,3 +368,56 @@ a{color:inherit}
   .strip-track button span{display:none}
   .strip .veil{inset:-56px 0 0}
 }
+
+/* ---------- рост от линии ----------
+   анимируются только transform и opacity; у дат рядом с экраном (.near) без .in вид свёрнут в линию, --d — задержка на входе.
+   scale(1) вместо none: слой не пересоздаётся, и страница не раскладывается заново */
+@media (prefers-reduced-motion:no-preference){
+  .axis{transition:transform 1s cubic-bezier(.45,.1,.25,1),translate .45s var(--ease)}
+  .axis.bare{transform:scaleY(0);transition:none}
+  .rail{transition:transform .7s var(--ease) .15s,opacity .5s .15s}
+  .rail.bare{transform:translateY(12px);opacity:0;transition:none}
+
+  .near.node::before{transform:scaleX(0);transition:transform .3s cubic-bezier(.5,0,.8,.4) .06s,opacity .25s}
+  .near.node .dot{transform:scale(0);transition:transform .26s cubic-bezier(.5,0,.8,.4) .12s,background .25s,box-shadow .3s var(--ease)}
+  .near.node>button{transform:translateX(-24px);opacity:0;transition:transform .34s cubic-bezier(.5,0,.75,.3),opacity .26s}
+  .near.year{transform-origin:17px 50%;transform:scale(.4);opacity:0;transition:transform .3s cubic-bezier(.5,0,.75,.3),opacity .24s}
+  .near.period>div{transform:translateX(-24px);opacity:0;transition:transform .34s cubic-bezier(.5,0,.75,.3),opacity .26s}
+
+  .node.near.in::before{transform:scale(1);transition:transform .5s var(--ease) var(--d,0s),opacity .25s}
+  .node.near.in .dot{transition:transform .5s var(--ease) var(--d,0s),background .25s,box-shadow .3s var(--ease)}
+  .node.near.in:not(.sel) .dot{transform:scale(1)}
+  .node.near.in>button{transform:translate(0);opacity:1;transition:transform .75s var(--ease) calc(var(--d,0s) + 60ms),opacity .4s calc(var(--d,0s) + 60ms)}
+  .year.near.in{transform:scale(1);opacity:1;transition:transform .6s var(--ease) var(--d,0s),opacity .35s var(--d,0s)}
+  .period.near.in>div{transform:translate(0);opacity:1;transition:transform .85s var(--ease) calc(var(--d,0s) + 60ms),opacity .5s calc(var(--d,0s) + 60ms)}
+
+  .away .axis{transform:scaleY(0);transform-origin:50% 100%;transition:transform .25s cubic-bezier(.6,0,.6,1) .02s}
+  .away .rail,.away .year.pin,.away .stage .panel{opacity:0;transition:opacity .2s}
+  .away .node.near.in::before,.away .node.near.in:not(.sel) .dot,.away .node.near .dot{transform:scale(0);transition:transform .16s ease-in calc(var(--d,0s) + 20ms)}
+  .away .node.near.in>button,.away .period.near.in>div{transform:translateX(-14px);opacity:0;transition:transform .17s ease-in var(--d,0s),opacity .15s var(--d,0s)}
+  .away .year.near.in{transform:scale(.4);opacity:0;transition:transform .17s ease-in var(--d,0s),opacity .15s var(--d,0s)}
+}
+@media (prefers-reduced-motion:no-preference) and (min-width:900px) and (min-height:520px){
+  .axis.bare{transform:scaleX(0)}
+  .away .axis{transform:scaleX(0);transform-origin:100% 50%}
+  .near.node::before{transform:scaleY(0)}
+  .near.node.up>button{transform:translateY(34px)}
+  .near.node.down>button{transform:translateY(-34px)}
+  .node.near.in.up>button,.node.near.in.down>button{transform:translate(0)}
+  .away .node.near.up.in>button{transform:translateY(20px)}
+  .away .node.near.down.in>button{transform:translateY(-20px)}
+  .near.year{transform-origin:50% 50%;transform:translate(-50%,-50%) scale(.4)}
+  .year.near.in{transform:translate(-50%,-50%) scale(1)}
+  .away .year.near.in{transform:translate(-50%,-50%) scale(.4)}
+  .year.slide{transition:translate .45s var(--ease),transform .5s var(--ease),opacity .3s}
+  .near.period>div{transform:translateY(34px)}
+  .period.near.in>div{transform:translate(0)}
+  .away .period.near.in>div{transform:translateY(20px)}
+  .near.period::after{transform:scaleY(0);transition:transform .3s ease-in}
+  .period.near.in::after{transform:scale(1);transition:transform .6s var(--ease) var(--d,0s)}
+  .away .stage .node.near.in::after{opacity:0;transition:opacity .15s}
+}
+/* подготовка входа: свернуть без движения */
+.set .track *,.set .track *::before,.set .track *::after,.set .track>*{transition:none!important}
+/* уведённая лента не показывается, но её раскладка остаётся готовой: возврат не строит её заново */
+@supports (content-visibility:hidden){#v-line[hidden]{display:block!important;content-visibility:hidden}}

@@ -47,6 +47,7 @@ function renderAnswer(q){
         ${src?`<section class="sources"><h3>Источники</h3>${A.html(src)}</section>`:''}</div>
     </div></article>
   <div class="strip"><div class="veil" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <i class="strip-line"></i>
     <div class="strip-scroll"><ol class="strip-track" style="--n:${aNodes.length}">${aNodes.map((n,i)=>`<li class="${i%2?'down':'up'}"><button type="button" aria-pressed="false" data-n="${i}"><b>${tiny(n.date)}</b><span>${esc(n.events[0].s||n.events[0].text)}</span></button><i></i></li>`).join('')}</ol></div></div>`;
   linkDates(va,q);
   /* даты ленты, которых нет в полном тексте, идут отдельным списком */
@@ -323,33 +324,54 @@ function apply(h){
     const seg=vt.querySelector('.seg');if(seg)glider(seg);
   }else{const here=view==='line';show('line');A.line.show(h[0]==='e'?h[1]:null,here);}
 }
-/* между разделами — сдвиг в сторону раздела, вглубь вопроса — вверх */
-let swiped=false;
-/* свайп «назад» в Safari уже анимирован системой */
-addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
-function route(){
-  const h=location.hash.slice(2).split('/');
-  const to=h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
-  const plain=!booted||(to===view&&to!=='a')||calm.matches||swiped,mine=++turn;
-  if(!booted&&to==='line'&&h[0]!=='e')A.line.boot();
-  booted=true;swiped=false;nav(to);
-  if(plain){apply(h);if(+getComputedStyle(cover).opacity)lift();return;}
-  let x=0,y=0;
-  if(to==='a'&&view==='a')x=+h[1]>curQ?1:-1;
-  else if(ORDER[to]===ORDER[view])y=to==='a'?1:-1;
-  else x=ORDER[to]>ORDER[view]?1:-1;
-  /* шторка закрывает старую страницу, под ней появляется новая */
-  const from=+getComputedStyle(cover).opacity;
-  play(cover.animate([{opacity:from},{opacity:1}],{duration:110*(1-from)+1,easing:'ease-out',fill:'forwards'}),()=>{
-    if(mine!==turn)return;
-    apply(h);lift();
-    const el={line:wide.matches?$('stage'):null,q:vq.firstChild,a:va.firstChild,test:vt.firstChild}[to];
-    if(el)move(el,{transform:`translate(${x*26}px,${y*18}px)`},{duration:420});
-  });
+/* страница собирается от верхнего края к нижнему; движется только то, что видно */
+function arrive(to,x,y){
+  const root={q:vq,a:va,test:vt}[to];if(!root)return;
+  const h=innerHeight,w=innerWidth;
+  const els=[...root.querySelectorAll(to==='q'?'h2,.qlist li':to==='a'?'.back,.ans>.s-era,.ans-title,.full h3,.full p,.full li':'.test>*')];
+  const seen=els.filter(e=>!e.closest('.fold')).map(e=>[e,e.getBoundingClientRect()]).filter(([,r])=>r.height&&r.bottom>0&&r.top<h);
+  const strip=to==='a'&&va.querySelector('.strip'),lis=strip?[...strip.querySelectorAll('li')].map(e=>[e,e.getBoundingClientRect().left]).filter(([,l])=>l>-170&&l<w):[];
+  for(const [e,r] of seen)
+    e.animate([{opacity:0,transform:`translate3d(${x*28}px,${y*22||10}px,0)`},{opacity:1,transform:'none'}],{duration:620,easing:A.EASE,fill:'backwards',delay:Math.max(0,r.top/h*230+r.left/w*70)});
+  if(!strip)return;
+  /* лента вопроса рисуется так же, как большая */
+  strip.querySelector('.strip-line').animate([{transform:'scaleX(0)'},{transform:'none'}],{duration:900,delay:80,easing:'cubic-bezier(.45,.1,.25,1)',fill:'backwards'});
+  for(const [li,l] of lis){
+    const o={duration:620,easing:A.EASE,fill:'backwards',delay:140+Math.max(0,l/w)*420},up=wide.matches&&li.classList.contains('up')?16:-16;
+    li.querySelector('i').animate([{transform:'scale(0)'},{}],o);
+    li.firstChild.animate([{opacity:0,transform:`translateY(${up}px)`},{opacity:1,transform:'none'}],o);
+  }
 }
-const cover=$('curtain');let turn=0,anim=null;
-function play(a,then){anim?.cancel();anim=a;a.onfinish=()=>{if(anim===a)then();};}
-function lift(){play(cover.animate([{opacity:+getComputedStyle(cover).opacity},{opacity:0}],{duration:300,easing:'cubic-bezier(.3,0,.3,1)',fill:'forwards'}),()=>{anim.cancel();anim=null;});}
+/* свайп «назад» в Safari уже анимирован системой */
+let swiped=false;
+addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
+/* пока старая страница уходит, новые нажатия только меняют цель: уход не начинается заново */
+const cover=$('curtain');let going=null,timer=0,anim=null;
+const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim=null;};
+function lift(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
+const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
+function route(){
+  const h=location.hash.slice(2).split('/'),to=place(h),same=to===view&&to!=='a',first=!booted,still=first||calm.matches||swiped;
+  if(first&&to==='line'&&h[0]!=='e')A.line.boot();
+  booted=true;swiped=false;nav(to);
+  if(still||same){
+    if(going){if(same&&view==='line')A.line.stay();lift();}
+    apply(h);
+    if(to==='line'){if(!A.line.live)A.line.enter(!first);}else if(first&&!calm.matches)arrive(to,0,1);
+    return;
+  }
+  const busy=going;going=h;if(busy)return;
+  const go=()=>{
+    const h=going,to=place(h),was=view,q=curQ;let x=0,y=1;
+    if(to==='a'&&was==='a'){x=+h[1]>q?1:-1;y=0;}
+    else if(ORDER[to]!==ORDER[was]){x=ORDER[to]>ORDER[was]?1:-1;y=0;}
+    else if(to==='q')y=-1;
+    apply(h);uncover();
+    if(to==='line')A.line.enter();else arrive(to,x,y);
+  };
+  if(view==='line')timer=setTimeout(go,A.line.out());
+  else{anim=cover.animate([{opacity:0},{opacity:1}],{duration:120,easing:'ease-out',fill:'forwards'});anim.onfinish=go;}
+}
 addEventListener('hashchange',route);
 /* на телефоне разделы меняются по кругу нажатием на название */
 const NEXT={line:'#/q',q:'#/test',a:'#/test',test:'#/'};
