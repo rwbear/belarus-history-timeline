@@ -10,8 +10,9 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);scrollbar-width:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
-html.lock,html.lock body{overflow:hidden}
 a,button,input{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+/* по горизонтали страницу листает жест, долгое нажатие открывает поиск, а не выделяет текст */
+@media (hover:none){body,body *{touch-action:pan-y pinch-zoom;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}body .strip-scroll,body .strip-scroll *{touch-action:pan-x}body .rail,body .rail *{touch-action:none}body input{-webkit-user-select:text;user-select:text}}
 body{font-family:Inter,system-ui,sans-serif;color:var(--t);background:var(--bg);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit;background:none;border:0}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -43,8 +44,6 @@ ul,ol{list-style:none}
 .veil i:nth-child(5){-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-mask:linear-gradient(var(--to),transparent 48%,#000 74%);mask:linear-gradient(var(--to),transparent 48%,#000 74%)}
 .veil-rail{z-index:7;inset:auto 0 0;height:calc(100px + env(safe-area-inset-bottom));--to:to bottom}
 
-.find{flex:none;display:flex;align-items:center;gap:8px;height:44px;min-width:44px;justify-content:center;padding:0 14px;border:1px solid var(--line2);border-radius:8px;font-size:14px;font-weight:300;transition:transform .12s,background .25s,color .25s}
-.find:active,.ib:active{transform:scale(.97)}
 
 /* phone: vertical */
 .stage{padding:calc(var(--top) + 8px) 0 112px}
@@ -77,14 +76,13 @@ ul,ol{list-style:none}
 
 .rail{position:fixed;inset:auto 0 0;z-index:8;display:flex;gap:3px;padding:8px 16px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 .rail button{flex:1;min-width:0;height:48px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;text-align:left}
-.rail i{display:block;width:100%;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
-.rail i b{display:block;height:100%;background:var(--t);transform-origin:left;transform:scaleX(0);transition:transform .4s var(--ease)}
+.rail{touch-action:none;-webkit-user-select:none;user-select:none}
+.rail i{transition:transform .3s var(--ease),height .3s var(--ease),margin .3s var(--ease);display:block;width:100%;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.rail i b{display:block;height:100%;background:var(--t);transform-origin:left;transform:scaleX(0)}
 .rail span{font-size:12px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.2;transition:color .25s;font-variant-numeric:tabular-nums}
 .rail button.on span{color:var(--t)}
 
 
-.ib{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:8px;font-size:16px;color:var(--t);text-decoration:none;transition:transform .12s,background .25s}
-.ib:disabled,.ib[data-off]{opacity:.3;pointer-events:none}
 a{color:inherit}
 
 /* раскрытая дата */
@@ -248,33 +246,76 @@ a{color:inherit}
 /* переход между разделами: лёгкая шторка под шапкой */
 .curtain{position:fixed;inset:0;z-index:9;background:var(--bg);opacity:0;pointer-events:none}
 
-.search{position:fixed;inset:0;z-index:12;height:var(--vh,100%);background:var(--bg);padding:max(16px,env(safe-area-inset-top)) 16px 0;opacity:0;transition:opacity .25s var(--ease)}
-.search.open{opacity:1}
-.search-box{max-width:520px;margin:0 auto;height:100%;display:flex;flex-direction:column;transform:translateY(14px);transition:transform .35s var(--ease)}
-.search.open .search-box{transform:none}
-.search-row{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line2);padding-bottom:8px}
-#q{flex:1;min-width:0;height:52px;font-size:20px;font-weight:300;outline:none;font-variant-numeric:tabular-nums}
-#q::placeholder{color:var(--t3);font-size:16px}
-#q::-webkit-search-cancel-button{display:none}
-.hint{font-size:13px;color:var(--t3);padding:10px 0 6px;min-height:36px}
-#results{overflow-y:auto;overscroll-behavior:contain;padding-bottom:40px;flex:1}
-#results button{display:block;width:100%;text-align:left;padding:12px;border-radius:10px;border:1px solid transparent;transition:background .2s}
-#results button b{display:block;font-size:13px;font-variant-numeric:tabular-nums}
-#results button span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;color:var(--t2);line-height:1.45}
-#results button.cur,#results button:active{background:var(--t);color:var(--inv)}
-#results button.cur span,#results button:active span{color:var(--inv)}
+/* поиск живёт на самой ленте */
+.search{position:fixed;inset:0;z-index:12;height:var(--vh,100%);pointer-events:none}
+.search::before{content:"";position:fixed;inset:0;background:var(--bg);opacity:0;transition:opacity .34s ease-out;pointer-events:none}
+.search-box{position:relative;height:100%;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px 0}
+.search-row{position:relative;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(16px);transition:opacity .3s,transform .5s var(--ease)}
+/* строка стоит на линии, которая рисуется так же, как лента */
+.search-row i{position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line2);transform:scaleX(0);transform-origin:0 50%;transition:transform .32s cubic-bezier(.6,0,.6,1)}
+#q{flex:1;min-width:0;height:64px;font-size:34px;font-weight:600;letter-spacing:-.03em;outline:none;font-variant-numeric:tabular-nums;border-radius:0}
+#q::placeholder{color:var(--t3);opacity:.6}
+#qclose{flex:none;width:44px;height:44px;margin-right:-12px;display:grid;place-items:center;color:var(--t2)}
+.hint{font-size:13px;color:var(--t3);padding:12px 0 4px;opacity:0;transition:opacity .3s}
+#results{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-left:-4px;padding:4px 0 90px 4px;opacity:0;transition:opacity .3s;scrollbar-width:none;-webkit-mask:linear-gradient(#000 calc(100% - 110px),transparent calc(100% - 8px));mask:linear-gradient(#000 calc(100% - 110px),transparent calc(100% - 8px))}
+#results::-webkit-scrollbar{display:none}
+#results li{position:relative;transition:opacity .3s,transform .4s var(--ease),filter .3s}
+#results button{display:block;width:100%;text-align:left;padding:10px 0 10px 24px;color:var(--t2);transition:color .2s}
+#results li::before{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:var(--line)}
+#results button::before{content:"";position:absolute;left:0;top:16px;width:7px;height:7px;border-radius:50%;background:var(--bg);border:1px solid var(--t2);transition:background .2s,transform .3s var(--ease)}
+#results button b{display:block;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--t)}
+#results button span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;line-height:1.45}
+#results button:is(.cur,:active)::before{background:var(--t);transform:scale(1.4)}
+.open .search-row,.open .hint,.open #results{opacity:1;transform:none;pointer-events:auto}
+.open .search-row i{transform:none;transition:transform .7s cubic-bezier(.45,.1,.25,1) .06s}
+.press{position:fixed;inset:0;z-index:11;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s}
+.press.on{opacity:.55;transition:opacity .3s ease-in .13s}
+
+/* быстрый пролёт */
+.fog{position:fixed;inset:0;z-index:2;opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent 63px,rgb(var(--bgc)) 80px)}
+.spin{position:fixed;left:50%;top:46%;z-index:3;transform:translate(-50%,-50%) scale(.9);opacity:0;pointer-events:none;font-size:clamp(104px,30vw,220px);font-weight:600;letter-spacing:-.06em;line-height:1;font-variant-numeric:tabular-nums}
+.fog,.spin{will-change:opacity}
+
+/* перелистывание */
+.turn{position:fixed;left:50%;top:50%;z-index:9;opacity:0;pointer-events:none;font-size:34px;font-weight:600;letter-spacing:-.03em;color:var(--t2);transform:translate(-50%,-50%);transition:color .2s,scale .3s var(--ease)}
+.turn.ok{color:var(--t);scale:1.06}
+.led{transition:none!important;will-change:translate,opacity}
+
+@media not all and (min-width:900px) and (min-height:520px){
+  /* на полной скорости слова уже скрыты; здесь гаснут и их края у самой линии */
+  .flown .node button,.flown .period>div{visibility:hidden}
+  .search.open{pointer-events:auto;touch-action:none}
+  .search.open::before{opacity:1}
+  .search.open #results,.search.open #results *{touch-action:pan-y}
+  .top,.press~*{transition:opacity .3s}
+  .seeking .top{opacity:0;transition:opacity .3s}
+  .search.fly{pointer-events:none}
+  .search.fly::before{opacity:0;transition:opacity .5s ease-out .12s}
+  .search.fly :is(.search-row,.hint,#results){pointer-events:none}
+  .search.fly .hint,.search.fly #qclose{opacity:0}
+  .search.fly #results li{opacity:0;transform:translateY(14px);filter:blur(5px)}
+  .search.fly #results li.kept{transition-delay:.12s}
+  .search.fly #results li:nth-child(2n){transition-delay:.05s}
+  .search:not(.open) .search-row{transform:translateY(-10px)}
+}
+@media (max-height:460px){#q{height:44px;font-size:24px}.hint{padding:6px 0 0}}
+.node.hit .d{background:var(--t);color:var(--inv)}
+.node.hit .x{color:var(--t)}
+.track .node.hit .dot,.track .node.hit.near.in .dot{background:var(--t);transform:scale(1.5);box-shadow:0 0 0 5px var(--line)}
 
 @media (hover:hover){
   .node button:hover .x{color:var(--t)}
   .node button:hover~.dot,.node:hover .dot{background:var(--t)}
-  .find:hover{background:var(--t);color:var(--inv)}
-  .ib:not(:disabled):hover{background:var(--hover)}
   .rail button:hover span{color:var(--t)}
+  .rail button:hover i,.rail.grab i{height:7px;margin:-2px 0}
+  #results button:hover{color:var(--t)}
 }
 
-@media (max-width:420px){.find{width:44px;padding:0}.find span{display:none}}
 
 /* на телефоне хватает двух-трёх слоёв размытия: прокрутка остаётся лёгкой */
+@media (hover:none){.rail.grab i{height:6px;margin:-1.5px 0}}
+.rail button{transition:flex-grow .35s var(--ease)}
+@media (hover:none){.rail.grab button.on{flex-grow:3.2}}
 @media (hover:none){.veil i:is(:nth-child(1),:nth-child(3),:nth-child(6)){display:none}}
 
 /* desktop: horizontal */
@@ -287,8 +328,7 @@ a{color:inherit}
   .top h1{font-size:17px}
   .tabs{display:grid}
   .tabs a{min-width:96px}
-  .find{margin-left:auto}
-  .top>.find{flex:1 0 0;max-width:max-content}
+  .top::after{content:"";flex:1}
   .stage{position:fixed;z-index:1;inset:80px 0 80px;padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab}
   .stage::-webkit-scrollbar{display:none}
   .stage.drag{cursor:grabbing;user-select:none}
@@ -325,7 +365,29 @@ a{color:inherit}
   .panel .panel-in{max-height:inherit;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px}
   .panel .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
   .panel .cols>div+div h3{margin-top:14px}
-  .rail{padding:10px 32px 14px;gap:6px}
+  .rail{padding:10px 32px 14px;gap:6px;cursor:pointer}
+  .fog{inset:-24vh 0;background:linear-gradient(rgb(var(--bgc)) calc(50% - 60px),transparent calc(50% - 16px),transparent calc(50% + 16px),rgb(var(--bgc)) calc(50% + 60px))}
+  .spin{top:calc(50% - 15vh);font-size:clamp(120px,17vw,260px)}
+  /* поиск: строка по центру, линия опускается и освобождает место */
+  .track,.axis,.fog{--sink:clamp(96px,20vh,220px)}
+  .seeking .stage .track,.seeking .stage+.axis,.seeking .fog{translate:0 var(--sink)}
+  .fog{transition:translate .45s var(--ease)}
+  .stage.opened~.fog{translate:0 calc(144px - 50vh)}
+  .seeking .spin{visibility:hidden}
+  .seeking .node .x{-webkit-line-clamp:3}
+  .seeking .node:not(.hit) .x{color:var(--t3)}
+  .search-box{width:min(620px,60vw);height:auto;margin:0 auto;padding:calc(var(--top) + 1.5vh) 0 0}
+  #q{height:76px;font-size:52px;text-align:center}
+  #qclose{display:none}
+  .search-row i{transform-origin:50% 50%}
+  .hint{text-align:center;padding:10px 0 4px}
+  #results{flex:none;overflow:hidden;margin:0;padding:0;-webkit-mask:none;mask:none}
+  #results li::before,#results button::before{content:none}
+  #results li:nth-child(n+3){display:none}
+  #results button{display:grid;grid-template-columns:150px 1fr;gap:20px;padding:7px 12px;border-radius:8px;align-items:baseline}
+  #results button b{text-align:right;font-size:14px;color:inherit}
+  #results button span{display:block;white-space:nowrap;text-overflow:ellipsis}
+  #results button.cur{color:var(--t)}
 
   .page{padding:104px 32px 64px}
   .answer{--strip:clamp(168px,25vh,220px)}
@@ -343,6 +405,8 @@ a{color:inherit}
   .strip-track li.down button{top:calc(50% + 10px)}
 }
 @media (min-width:900px) and (min-height:760px){
+  #results li:nth-child(n+3){display:block}
+  #results li:nth-child(n+5){display:none}
   .node .x{-webkit-line-clamp:5}
   .node.up>button{bottom:44px}.node.down>button{top:44px}
   .node::before{height:40px}
@@ -421,3 +485,8 @@ a{color:inherit}
 .set .track *,.set .track *::before,.set .track *::after,.set .track>*{transition:none!important}
 /* уведённая лента не показывается, но её раскладка остаётся готовой: возврат не строит её заново */
 @supports (content-visibility:hidden){#v-line[hidden]{display:block!important;content-visibility:hidden}}
+/* низкое окно на компьютере: одна подсказка и меньший ход линии, чтобы тексты под ней не обрезались */
+@media (min-width:900px) and (min-height:520px) and (max-height:660px){
+  .track,.axis,.fog{--sink:76px}
+  #results li:nth-child(n+2){display:none}
+}

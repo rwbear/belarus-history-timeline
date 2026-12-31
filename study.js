@@ -346,7 +346,7 @@ function arrive(to,x,y){
 let swiped=false;
 addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
 /* пока старая страница уходит, новые нажатия только меняют цель: уход не начинается заново */
-const cover=$('curtain');let going=null,timer=0,anim=null;
+const cover=$('curtain');let turned=0,going=null,timer=0,anim=null;
 const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim=null;};
 function lift(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
 const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
@@ -366,10 +366,13 @@ function route(){
     if(to==='a'&&was==='a'){x=+h[1]>q?1:-1;y=0;}
     else if(ORDER[to]!==ORDER[was]){x=ORDER[to]>ORDER[was]?1:-1;y=0;}
     else if(to==='q')y=-1;
-    apply(h);uncover();
+    /* перелистнули пальцем: новая страница входит с той стороны, куда вёл жест */
+    if(turned){x=turned*3;y=0;turned=0;}
+    apply(h);uncover();unhook?.();
     if(to==='line')A.line.enter();else arrive(to,x,y);
   };
-  if(view==='line')timer=setTimeout(go,A.line.out());
+  if(turned)go();
+  else if(view==='line')timer=setTimeout(go,A.line.out());
   else{anim=cover.animate([{opacity:0},{opacity:1}],{duration:120,easing:'ease-out',fill:'forwards'});anim.onfinish=go;}
 }
 addEventListener('hashchange',route);
@@ -378,6 +381,65 @@ const NEXT={line:'#/q',q:'#/test',a:'#/test',test:'#/'};
 brand.addEventListener('click',()=>{location.hash=NEXT[dest];});
 const phone=()=>{brand.disabled=wide.matches;};
 phone();wide.addEventListener('change',phone);
+/* ---------- перелистывание на телефоне ----------
+   влево — следующий раздел, вправо — предыдущий, по кругу. Части страницы идут за пальцем волной:
+   ближние к пальцу впереди, дальние чуть отстают */
+const PREV={line:'#/test',q:'#/',a:'#/',test:'#/q'},turnEl=$('turn');
+let sw=null,unhook=null,swR=0;
+const partsOf=v=>v==='line'?A.line.pieces():[...{q:vq,a:va,test:vt}[v].querySelectorAll(v==='q'?'h2,.qlist li':v==='a'?'.back,.ans>.s-era,.ans-title,.full h3,.full p,.full li,.short p,.short li,.strip':'.test>*')];
+const need2=()=>innerWidth*.3;
+function drawTurn(){
+  swR=0;if(!sw||!sw.on)return;const {dx,els,fy}=sw,W=innerWidth,t=Math.min(1,Math.abs(dx)/need2()),ok=t>=1;
+  for(const [e,y] of els){e.style.translate=`${dx*(1-.3*Math.min(1,Math.abs(y-fy)/innerHeight))}px 0`;e.style.opacity=1-.82*t;}
+  const to=dx<0?NEXT[view]:PREV[view],name=NAMES[place(to.slice(2).split('/'))];
+  if(turnEl.textContent!==name)turnEl.textContent=name;
+  turnEl.style.opacity=t*(ok?1:.6);turnEl.style.transform=`translate(-50%,-50%) translateX(${-Math.sign(dx)*(1-t)*W*.4}px) scale(${ok?1:.94})`;
+  if(ok!==sw.ok){sw.ok=ok;turnEl.classList.toggle('ok',ok);if(ok)navigator.vibrate?.(6);}
+}
+const clean=els=>els.forEach(([e])=>{e.style.translate='';e.style.opacity='';e.classList.remove('led');});
+function release(commit){
+  const s=sw;sw=null;cancelAnimationFrame(swR);swR=0;if(!s?.on)return;
+  const W=innerWidth,d=Math.sign(s.dx);turnEl.classList.remove('ok');
+  const fade=turnEl.animate([{opacity:getComputedStyle(turnEl).opacity},{opacity:0}],{duration:commit?260:200,easing:'ease-out'});turnEl.style.opacity=0;void fade;
+  if(!commit||calm.matches){
+    if(!calm.matches)s.els.forEach(([e])=>e.animate([{translate:e.style.translate,opacity:e.style.opacity},{translate:'0 0',opacity:1}],{duration:460,easing:A.EASE}));
+    clean(s.els);if(!commit)return;
+  }
+  const hash=s.dx<0?NEXT[view]:PREV[view],goNow=()=>{turned=s.dx<0?1:-1;location.hash=hash;};
+  if(calm.matches){location.hash=hash;return;}
+  const flights=s.els.map(([e])=>e.animate([{translate:e.style.translate,opacity:e.style.opacity},{translate:`${d*W*.75}px 0`,opacity:0}],{duration:170,easing:'cubic-bezier(.3,.2,.7,1)',fill:'forwards'}));
+  unhook=()=>{unhook=null;flights.forEach(f=>f.cancel());clean(s.els);};
+  setTimeout(goNow,165);
+}
+addEventListener('touchstart',e=>{
+  if(sw?.on){release(false);return;}sw=null;
+  const t=e.touches[0];
+  /* края экрана принадлежат системному жесту «назад» */
+  if(wide.matches||e.touches.length!==1||going||unhook||!$('search').hidden||t.clientX<22||t.clientX>innerWidth-22||e.target.closest('.rail,.strip,input'))return;
+  sw={x:t.clientX,y:t.clientY,fy:t.clientY,dx:0,on:false,ok:false,els:[],trail:[]};
+},{passive:true});
+addEventListener('touchmove',e=>{
+  if(!sw)return;if(A.held||e.touches.length>1){if(sw.on)release(false);sw=null;return;}
+  const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
+  if(!sw.on){
+    if(Math.abs(dy)>10&&Math.abs(dy)*1.6>Math.abs(dx)){sw=null;return;}
+    if(Math.abs(dx)<16||Math.abs(dx)<Math.abs(dy)*2)return;
+    sw.on=true;sw.x+=Math.sign(dx)*16;
+    sw.els=partsOf(view).filter(x=>!x.closest('.fold')).map(x=>[x,x.getBoundingClientRect()]).filter(([,r])=>r.height&&r.bottom>0&&r.top<innerHeight).map(([x,r])=>[x,r.top+r.height/2]);
+    sw.els.forEach(([x])=>x.classList.add('led'));
+  }
+  sw.dx=t.clientX-sw.x;sw.trail.push([e.timeStamp,t.clientX]);if(sw.trail.length>6)sw.trail.shift();
+  if(!swR)swR=requestAnimationFrame(drawTurn);
+},{passive:true});
+addEventListener('touchend',e=>{
+  if(!sw?.on){sw=null;return;}
+  const a=sw.trail[0],b=sw.trail[sw.trail.length-1],v=b&&a&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0]):0,far=Math.abs(sw.dx);
+  /* случайный взмах не считается: нужен либо путь в треть экрана, либо уверенный быстрый жест в ту же сторону */
+  const back=v*sw.dx<0&&Math.abs(v)>.15;
+  release(!back&&(far>=need2()||(far>56&&Math.abs(v)>.55)));
+},{passive:true});
+addEventListener('touchcancel',()=>{if(sw?.on)release(false);sw=null;},{passive:true});
+
 const refit=()=>{glider(tabs);const s=vt.querySelector('.seg');if(s)glider(s);};
 addEventListener('resize',refit);document.fonts?.ready.then(refit);
 route();

@@ -42,29 +42,126 @@ let anim=0;
 const pos=()=>wide.matches?stage.scrollLeft:scrollY;
 const setPos=v=>wide.matches?(stage.scrollLeft=v):scrollTo(0,v);
 const maxPos=()=>wide.matches?stage.scrollWidth-stage.clientWidth:document.documentElement.scrollHeight-innerHeight;
-function stop(){cancelAnimationFrame(anim);anim=0;}
-function glide(to){
-  stop();to=Math.max(0,to);
-  if(calm.matches){setPos(to);return;}
-  const span=(wide.matches?stage.clientWidth:innerHeight)*1.1;
-  let from=pos();if(Math.abs(to-from)>span){from=to-Math.sign(to-from)*span;setPos(from);}
-  const t0=performance.now(),dur=460;
-  const step=t=>{const k=Math.min(1,(t-t0)/dur);setPos(from+(to-from)*(1-Math.pow(1-k,4)));anim=k<1?requestAnimationFrame(step):0;};
+const main=$('v-line'),fog=$('fog'),spin=$('spin');
+let vel=0,fin=null,fast=false,rushed=0,flown=false;
+function stop(){cancelAnimationFrame(anim);anim=0;vel=0;rush(0);if(fin){const f=fin;fin=null;f(false);}}
+/* на скорости слова растворяются, остаются линия, годы и крупный счётчик лет;
+   у самих дат в это время нет никаких состояний, поэтому быстрый пролёт почти ничего не стоит */
+function rush(v){
+  const s=(wide.matches?stage.clientWidth||innerWidth:innerHeight),k=Math.min(1,Math.max(0,(Math.abs(v)/s-.0022)/.0085)),u=k*k*(3-2*k);
+  if(u===rushed)return;rushed=u;fast=u>.3;
+  if((u===1)!==flown)main.classList.toggle('flown',flown=u===1);
+  fog.style.opacity=u;spin.style.opacity=u;spin.style.transform=`translate(-50%,-50%) scale(${.9+.1*u})`;
+}
+/* маховик: чем дальше дата, тем дольше путь; разгон короткий, торможение длинное.
+   Новая цель подхватывает текущую скорость, рывка нет */
+const sway=x=>1-Math.pow(1-x,4)*(1+4*x);
+function travel(to,{k=1,done}={}){
+  const v0=anim?vel:0;cancelAnimationFrame(anim);anim=0;if(fin){const f=fin;fin=null;f(false);}
+  target=null;to=Math.max(0,Math.min(maxPos(),to));fin=done||null;
+  const from=pos(),D=to-from,s=wide.matches?stage.clientWidth:innerHeight;
+  const end=()=>{anim=0;vel=0;rush(0);const f=fin;fin=null;if(f)f(true);};
+  if(calm.matches||Math.abs(D)<2){setPos(to);end();return;}
+  const T=k*(400+400*Math.log2(1+Math.abs(D)/s)),kick=Math.sign(v0)*Math.min(Math.abs(v0)*T,Math.abs(D)*.6+s*.4);
+  let t0=0,last=from,lt=0;
+  const step=t=>{if(!t0){t0=t-8;lt=t0;}
+    const x=Math.min(1,(t-t0)/T),p=from+D*sway(x)+kick*x*Math.pow(1-x,3);
+    setPos(p);vel=(p-last)/Math.max(4,t-lt);last=p;lt=t;rush(vel);
+    if(x<1)anim=requestAnimationFrame(step);else end();};
   anim=requestAnimationFrame(step);
 }
-['wheel','touchstart','pointerdown'].forEach(ev=>addEventListener(ev,stop,{passive:true}));
+const glide=travel;
+/* погоня за пальцем: пружина без отскока */
+let goal=0;
+function chase(to){
+  goal=Math.max(0,Math.min(maxP,to));if(calm.matches){setPos(goal);return;}
+  if(chase.on&&anim)return;
+  if(fin){const f=fin;fin=null;f(false);}
+  let v=anim?vel:0,p=pos(),lt=0;cancelAnimationFrame(anim);target=null;chase.on=true;
+  const step=t=>{const s=wideNow?len:innerHeight,top=s*.05;let dt=lt?Math.min(34,t-lt):16;lt=t;
+    for(;dt>0;dt-=8){const h=Math.min(8,dt);v+=(.000196*(goal-p)-.028*v)*h;v=Math.max(-top,Math.min(top,v));p+=v*h;}
+    if(Math.abs(goal-p)<.6&&Math.abs(v)<.02){p=goal;v=0;}
+    setPos(p);vel=v;rush(v);
+    if(v||p!==goal||scrub)anim=requestAnimationFrame(step);else{anim=0;chase.on=false;}};
+  anim=requestAnimationFrame(step);
+}
+['wheel','touchstart','pointerdown'].forEach(ev=>addEventListener(ev,()=>{chase.on=false;stop();},{passive:true}));
 function goPeriod(i){
-  if(wide.matches)glide(periodX[i]-48);else glide(scrollY+periodEls[i].getBoundingClientRect().top-topH());
+  if(dirty||wideNow!==wide.matches)measure();
+  travel(wideNow?periodX[i]-48:P[periodK[i]]-head);
 }
 const topH=()=>document.querySelector('.top').offsetHeight;
-rail.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&here()){close();goPeriod(+b.dataset.p);}});
+/* ---------- этапы как шестерня ----------
+   щелчок по чужому этапу — к его началу, по своему — в указанное место;
+   долгое нажатие и протяжка ведут точно за указателем, на границе этапа есть усилие */
+let atNow=0,frac=0,scrub=null,maxP=0;
+const S=i=>i<=0?(wideNow?len:innerHeight)*.35:i>=periods.length?maxP+(wideNow?len:innerHeight)*.35:P[periodK[i]];
+const spot=(i,f)=>S(i)+f*(S(i+1)-S(i))-(wideNow?len:innerHeight)*.35;
+const HOLD=wide.matches?22:26,REACH=150;
+const segOf=x=>{let i=railB.findIndex(b=>x<b.getBoundingClientRect().right+1.5);return i<0?railB.length-1:i;};
+const inSeg=(i,x)=>{const b=railB[i].firstChild.getBoundingClientRect();return (x-b.left)/b.width;};
+const clamp=v=>Math.max(0,Math.min(1,v));
+function strain(i,px){railB.forEach((b,k)=>{const e=b.firstChild;e.style.transform=k===i&&px?`translateX(${px*.22}px)`:'';});}
+function tooth(i){
+  navigator.vibrate?.(8);
+  if(!calm.matches)railB[i].firstChild.animate([{scale:'1 1'},{scale:'1 2.6',offset:.3},{scale:'1 1'}],{duration:340,easing:'ease-out'});
+}
+rail.addEventListener('pointerdown',e=>{
+  if(e.button||!here())return;
+  if(cur)close();
+  if(dirty||wideNow!==wide.matches)measure();
+  const seg=segOf(e.clientX);
+  scrub={id:e.pointerId,x:e.clientX,seg,f:0,moved:false,held:false,touch:e.pointerType!=='mouse',t:0};
+  try{rail.setPointerCapture(e.pointerId);}catch{}
+  const s=scrub;s.t=setTimeout(()=>{if(scrub!==s||s.moved)return;s.held=true;s.f=clamp(inSeg(s.seg,s.x));grab(true);tooth(s.seg);
+    if(dirty)measure();travel(spot(s.seg,s.f));},340);
+});
+const grab=on=>{rail.classList.toggle('grab',on);};
+rail.addEventListener('pointermove',e=>{
+  const s=scrub;if(!s||e.pointerId!==s.id)return;const x=e.clientX;
+  if(!s.moved){
+    if(Math.abs(x-s.x)<(s.touch?7:4))return;
+    s.moved=true;clearTimeout(s.t);if(dirty)measure();
+    if(s.touch&&!s.held){s.seg=atNow;s.f=frac;}
+    s.x=x;grab(true);
+  }
+  let over=0;const n=railB.length-1;
+  if(s.touch){
+    /* палец ведёт этап с увеличением: на весь этап нужно 150 точек хода */
+    let f=s.f+(x-s.x)/REACH;
+    if(f>1){over=(f-1)*REACH;if(over>HOLD&&s.seg<n){s.seg++;s.f=0;s.x=x;f=0;over=0;tooth(s.seg);}else if(s.seg===n)s.x=x-(1-s.f)*REACH;}
+    else if(f<0){over=f*REACH;if(-over>HOLD&&s.seg>0){s.seg--;s.f=1;s.x=x;f=1;over=0;tooth(s.seg);}else if(s.seg===0)s.x=x+s.f*REACH;}
+    s.at=clamp(f);
+  }else{
+    for(;;){
+      const b=railB[s.seg].firstChild.getBoundingClientRect();
+      if(x>b.right+HOLD&&s.seg<n){s.seg++;tooth(s.seg);continue;}
+      if(x<b.left-HOLD&&s.seg>0){s.seg--;tooth(s.seg);continue;}
+      over=x>b.right?x-b.right:x<b.left?x-b.left:0;s.at=clamp((x-b.left)/b.width);break;
+    }
+  }
+  over=Math.max(-HOLD,Math.min(HOLD,over));strain(s.seg,over);
+  chase(spot(s.seg,s.at)+over*2.4);
+});
+function drop(e){
+  const s=scrub;if(!s||e.pointerId!==s.id)return;
+  scrub=null;clearTimeout(s.t);grab(false);strain(-1,0);
+  if(e.type==='pointercancel')return;
+  if(s.moved){chase(spot(s.seg,s.at));return;}
+  if(s.held)return;
+  if(dirty)measure();
+  if(!s.touch&&s.seg===atNow)travel(spot(s.seg,clamp(inSeg(s.seg,s.x))));else goPeriod(s.seg);
+}
+rail.addEventListener('pointerup',drop);rail.addEventListener('pointercancel',drop);
+/* с клавиатуры — к началу этапа */
+rail.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0&&here()){if(cur)close();goPeriod(+b.dataset.p);}});
 
 /* ---------- рост от линии ----------
    Даты вырастают из линии у одного края экрана и уходят в неё у другого.
    Здесь только решается, какие даты сейчас «выросли»: само движение ведут переходы CSS
    (transform и opacity), поэтому оно не зависит от занятости страницы.
    Координаты посчитаны заранее, при прокрутке страница ничего не измеряет. */
-const main=$('v-line'),axis=$('axis'),N=items.length;
+const axis=$('axis'),N=items.length;
 const P=new Float64Array(N),E=new Float64Array(N),KEEP={period:160,year:10,node:-16};
 const kind=items.map(e=>e.classList[0]);
 items.forEach((el,k)=>{if(el.dataset.i)nodes[+el.dataset.i].k=k;});
@@ -72,7 +169,7 @@ const yearK=years.map(e=>items.indexOf(e)),periodK=periodEls.map(e=>items.indexO
 const first=periods.map((_,i)=>nodes.findIndex(n=>n.period===i+1)),size=periods.map((_,i)=>nodes.filter(n=>n.period===i+1).length);
 let live=false,dirty=true,lo0=0,hi0=-1,lastP2=0,lastT=0,gap=0,wideNow=true,len=0,head=0,dT=0;
 function measure(){
-  dirty=false;wideNow=wide.matches;head=topH();
+  dirty=false;wideNow=wide.matches;head=topH();maxP=maxPos();
   if(wideNow){len=stage.clientWidth;items.forEach((el,k)=>{P[k]=+el.dataset.x;E[k]=P[k]+KEEP[kind[k]];});}
   else{const base=track.getBoundingClientRect().top+scrollY;items.forEach((el,k)=>{P[k]=base+el.offsetTop;E[k]=P[k]+el.offsetHeight;});}
 }
@@ -98,6 +195,7 @@ function put(a,b){
   lo0=a;hi0=b;
 }
 function grow(p){
+  if(fast){if(n1>=0){put(0,-1);near(0,-1);}lastP2=p;lastT=performance.now();return;}
   const now=performance.now(),dt=now-lastT,by=p-lastP2,v=dt>0&&dt<120?Math.abs(by)/dt:0;
   lastT=now;lastP2=p;
   /* чем быстрее листают, тем раньше растут даты: пустых мест не видно */
@@ -111,6 +209,8 @@ function grow(p){
 const DRAW=1000,bez=(t,a,b)=>3*(1-t)*(1-t)*t*a+3*(1-t)*t*t*b+t*t*t;
 const reach=y=>{let a=0,b=1;for(let i=0;i<14;i++){const m=(a+b)/2;if(bez(m,.1,1)<y)a=m;else b=m;}return bez(a,.45,.25);};
 const calmDelays=()=>{clearTimeout(dT);dT=0;for(let k=lo0;k<=hi0;k++)items[k].style.removeProperty('--d');};
+/* что сделать, когда лента появится */
+let after=null;
 function enter(quick){
   live=true;main.classList.remove('away');
   if(dirty||wideNow!==wide.matches)measure();
@@ -122,6 +222,7 @@ function enter(quick){
     clearTimeout(dT);dT=setTimeout(calmDelays,DRAW+100);
   }
   main.classList.remove('set');axis.classList.remove('bare');rail.classList.remove('bare');put(a,b);
+  if(after){const f=after;after=null;f();}
 }
 /* уход: даты прячутся в линию, линия стирается вслед за ними */
 function out(){
@@ -152,10 +253,15 @@ function update(){
     if(h>nodes[k].period)k=first[h-1];
   }
   seenI=p>4?k:-1;
-  const n=nodes[k],at=n.period-1,end=at===periods.length-1&&!cur&&p>=maxPos()-2;
+  const n=nodes[k],at=n.period-1;
   const text=`${n.year} · ${SHORT[at]}`;if(text!==nowText||$('now').textContent!==text)$('now').textContent=nowText=text;
-  const fill=end?1:(k-first[at]+1)/size[at];
-  if(railAt!==at+'/'+fill){railAt=at+'/'+fill;railB.forEach((b,i)=>{b.classList.toggle('on',i===at);b.firstChild.firstChild.style.transform=`scaleX(${i<at?1:i>at?0:fill})`;});}
+  if(rushed&&spin.textContent!==''+n.year)spin.textContent=n.year;
+  const m=cur?P[cur.k]:mark,fill=p>=maxP-2&&!cur&&at===periods.length-1?1:clamp((m-S(at))/(S(at+1)-S(at)));
+  atNow=at;frac=fill;
+  const key=at+'/'+fill.toFixed(4);
+  if(railAt!==key){const was=parseInt(railAt);railAt=key;
+    if(was===at)railB[at].firstChild.firstChild.style.transform=`scaleX(${fill})`;
+    else railB.forEach((b,i)=>{b.classList.toggle('on',i===at);b.firstChild.firstChild.style.transform=`scaleX(${i<at?1:i>at?0:fill})`;});}
 }
 const queue=()=>{if(!queued){queued=true;requestAnimationFrame(update);}};
 addEventListener('scroll',queue,{passive:true});stage.addEventListener('scroll',queue,{passive:true});
@@ -204,6 +310,7 @@ function unroll(k,p,on){
 }
 function open(i,instant){
   const n=nodes[i];if(!n)return;
+  if(sk)endSearch();
   const same=cur===n,prevTop=n.el.getBoundingClientRect().top;
   if(cur){cur.el.classList.remove('sel');cur.el.firstElementChild.setAttribute('aria-expanded','false');}
   if(panel){panel.remove();panel=null;}
@@ -228,6 +335,14 @@ function open(i,instant){
   }
   try{history.replaceState(null,'','#/e/'+n.events[0].id);}catch{}
   queue();
+}
+/* далёкая дата: сначала лента докручивается до неё, потом дата раскрывается */
+const placeOf=n=>{if(dirty||wideNow!==wide.matches)measure();return wideNow?n.x-28-(len-Math.min(760,len-64))/2:P[n.k]-head-36;};
+function go(n){
+  if(cur&&cur!==n)close();
+  const to=placeOf(n),far=Math.abs(to-pos())>(wideNow?len:innerHeight)*.8;
+  if(!far||calm.matches){open(n.i);return;}
+  travel(to,{done:ok=>{if(ok&&here())open(n.i);}});
 }
 function close(){
   if(!cur)return;
@@ -264,62 +379,125 @@ function parse(q){
   if(m=q.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{3,4})$/))return{d:+m[1],m:+m[2],y:+m[3]};
   if(m=q.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/))return{y:+m[1],m:+m[2],d:m[3]?+m[3]:0};
   if(m=q.match(/^(\d{1,2})[./](\d{3,4})$/))return{m:+m[1],y:+m[2]};
-  if(m=q.match(/^(\d{3,4})$/))return{y:+m[1]};
+  if(m=q.match(/^(\d{1,4})$/))return{ys:m[1]};
+  if((m=q.match(/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{0,2}))?$/))&&+m[2]<=12)return{d:+m[1],m:+m[2],ys:m[3]||''};
   if(m=q.match(/^(?:(\d{1,2})\s+)?([а-я]+)(?:\s+(\d{3,4}))?$/)){const i=STEMS.findIndex(s=>new RegExp('^'+s+'[а-я]{0,5}$').test(m[2]));
     if(i>=0)return{d:m[1]?+m[1]:0,m:i+1,y:m[3]?+m[3]:0};}
   return null;
 }
 const match=(n,w)=>{const [a,b]=n.date.split('/');const p=a.split('-').map(Number);
-  if(b)return !!w.y&&!w.m&&w.y>=p[0]&&w.y<=A.yr(b);
-  return(!w.y||p[0]===w.y)&&(!w.m||p[1]===w.m)&&(!w.d||p[2]===w.d);};
-let res=[],at=0;
+  if(b)return w.ys?!w.m&&a.startsWith(w.ys):!!w.y&&!w.m&&w.y>=p[0]&&w.y<=A.yr(b);
+  return(!w.ys||String(p[0]).startsWith(w.ys))&&(!w.y||p[0]===w.y)&&(!w.m||p[1]===w.m)&&(!w.d||p[2]===w.d);};
+let res=[],at=0,sk=null,aimT=0;
+const longOf=n=>n.date.includes('/')?label(n.date):one(n.date,true);
 function find(){
   const q=input.value.trim();res=[];at=0;let note='';
   if(q){
-    const w=parse(q);
+    let w=parse(q);
     if(w){
-      nodes.filter(n=>match(n,w)).sort((a,b)=>a.date.includes('/')-b.date.includes('/')).forEach(n=>n.events.forEach(e=>res.push({n,e})));
-      if(!res.length&&w.y){
-        const t=w.y+((w.m||6)-1)/12+(w.d||15)/372;
+      let ns=nodes.filter(n=>match(n,w));
+      /* «27.12.91» — если такого начала года нет, это сокращённый год */
+      if(!ns.length&&w.m&&w.ys?.length===2){w={...w,ys:'',y:+w.ys+(+w.ys>26?1900:2000)};ns=nodes.filter(n=>match(n,w));}
+      const exact=n=>w.ys&&String(n.year)===w.ys?0:1;
+      ns.sort((a,b)=>exact(a)-exact(b)||a.date.includes('/')-b.date.includes('/')).forEach(n=>n.events.forEach(e=>res.push({n,e})));
+      const y=w.y||(w.ys?.length>2?+w.ys:0);
+      if(!res.length&&y){
+        const t=y+((w.m||6)-1)/12+(w.d||15)/372;
         const key=n=>{const p=n.date.split('/')[0].split('-').map(Number);return p[0]+((p[1]||6)-1)/12+(p[2]||15)/372;};
         [...nodes].sort((a,b)=>Math.abs(key(a)-t)-Math.abs(key(b)-t)).slice(0,5).forEach(n=>res.push({n,e:n.events[0]}));
-        note='Точной даты нет в ленте. Ближайшие:';
+        note='Точной даты нет. Ближайшие:';
       }
     }else{
-      const words=norm(q).split(/\s+/);
-      nodes.forEach(n=>n.events.forEach(e=>{const t=norm(e.text+' '+e.note);if(words.every(s=>t.includes(s)))res.push({n,e});}));
+      const words=norm(q).split(/\s+/),head=words.map(x=>new RegExp('(^|[^а-яёa-z0-9])'+x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+      nodes.forEach(n=>n.events.forEach(e=>{const t=norm(e.text),all=t+' '+norm(e.note);
+        if(words.every(s=>all.includes(s)))res.push({n,e,r:(head.every(h=>h.test(t))?8:0)+(words.every(s=>t.includes(s))?4:0)+e.l});}));
+      res.sort((a,b)=>b.r-a.r);
     }
-    if(!note)note=res.length?`Найдено: ${res.length}${res.length>80?', показаны первые 80':''}`:'Ничего не найдено. Попробуйте год, дату вида 27.12.1991 или слово.';
-  }else note='Год, месяц, точная дата или слово из события';
+    if(!note)note=res.length?`Найдено: ${res.length}`:'Ничего не найдено';
+  }else note='Год, дата или слово';
   hint.textContent=note;
-  list.innerHTML=res.slice(0,80).map((r,i)=>`<li><button type="button" data-k="${i}" class="${i?'':'cur'}"><b>${r.n.date.includes('/')?label(r.n.date):one(r.n.date,true)}</b><span>${esc(r.e.text)}</span></button></li>`).join('');
-  list.scrollTop=0;
+  list.innerHTML=res.slice(0,40).map((r,i)=>`<li><button type="button" data-k="${i}" tabindex="-1" class="${i?'':'cur'}"><b>${longOf(r.n)}</b><span>${esc(r.e.text)}</span></button></li>`).join('');
+  list.scrollTop=0;aimAt(110);
 }
+/* на компьютере лента едет к лучшему совпадению, пока человек печатает */
+function hit(n){if(sk?.n===n)return false;sk?.n?.el.classList.remove('hit');if(sk)sk.n=n;n?.el.classList.add('hit');return true;}
+function aimAt(ms){
+  clearTimeout(aimT);const n=res[at]?.n||null;if(!sk||!wide.matches)return;
+  aimT=setTimeout(()=>{if(!sk||!hit(n)||!n)return;if(dirty)measure();travel(n.x-len/2+80,{k:.85});},ms);
+}
+function choose(k){at=Math.max(0,Math.min(Math.min(res.length,40)-1,k));const bs=list.querySelectorAll('button');bs.forEach((b,i)=>b.classList.toggle('cur',i===at));bs[at]?.scrollIntoView({block:'nearest'});aimAt(0);}
 let sT=0;
 /* клавиатура телефона не должна закрывать результаты */
 const vv=window.visualViewport;
 const fit=()=>{if(!vv||box.hidden)return;box.style.setProperty('--vh',vv.height+'px');box.style.top=vv.offsetTop+'px';};
 vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
-function openSearch(){clearTimeout(sT);box.hidden=false;document.documentElement.classList.add('lock');fit();void box.offsetWidth;box.classList.add('open');input.value='';find();input.focus({preventScroll:true});}
-function closeSearch(){if(box.hidden)return;box.classList.remove('open');document.documentElement.classList.remove('lock');input.blur();sT=setTimeout(()=>box.hidden=true,calm.matches?0:200);}
-function pick(k){const r=res[k];if(!r)return;closeSearch();const h='#/e/'+r.n.events[0].id;location.hash===h?open(r.n.i):location.hash=h;}
-$('find').onclick=openSearch;$('qclose').onclick=()=>{closeSearch();$('find').focus();};
+function openSearch(text='',ret=''){
+  if(sk)return;
+  /* на компьютере поиск живёт в самой ленте */
+  if(wide.matches&&document.body.dataset.view!=='line'){const h=location.hash;after=()=>openSearch(text,h);location.hash='#/';return;}
+  if(cur&&document.body.dataset.view==='line')close();
+  clearTimeout(sT);sk={from:pos(),ret,n:null};
+  document.body.classList.add('seeking');
+  box.hidden=false;box.classList.remove('fly');fit();void box.offsetWidth;box.classList.add('open');
+  input.value=text;find();input.focus({preventScroll:true});
+}
+function endSearch(){
+  if(!sk)return;clearTimeout(aimT);hit(null);sk=null;
+  document.body.classList.remove('seeking');box.classList.remove('open');input.blur();
+  sT=setTimeout(()=>{box.hidden=true;box.classList.remove('fly');},calm.matches?0:420);
+}
+/* отмена возвращает туда, откуда начали */
+function cancelSearch(){if(!sk)return;const {from,ret}=sk;endSearch();if(ret)location.hash=ret;else if(wide.matches)travel(from);}
+function pick(k){
+  const r=res[k];if(!r||!sk)return;const n=r.n;
+  if(wide.matches){endSearch();go(n);return;}
+  /* телефон: список растворяется, лента докручивается под строкой поиска, затем гаснет и строка */
+  const mine=sk;input.value=longOf(n);input.blur();box.classList.add('fly');list.children[k]?.classList.add('kept');
+  const run=()=>setTimeout(()=>{if(sk!==mine)return;hit(n);travel(placeOf(n),{done:ok=>{if(sk!==mine)return;const still=ok&&here();
+    setTimeout(()=>{if(sk!==mine)return;endSearch();if(still)open(n.i);},still&&!calm.matches?160:0);}});},calm.matches?0:240);
+  if(document.body.dataset.view==='line')run();else{after=run;location.hash='#/';}
+}
+$('qclose').onclick=cancelSearch;
 input.addEventListener('input',find);
 list.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.k);});
-box.addEventListener('click',e=>{if(e.target===box)closeSearch();});
+box.addEventListener('click',e=>{if(!wide.matches&&!e.target.closest('input,button')&&!box.classList.contains('fly'))cancelSearch();});
+stage.addEventListener('click',e=>{if(sk&&wide.matches&&!dragged&&!e.target.closest('.node'))endSearch();});
+addEventListener('hashchange',()=>{if(sk&&!after&&!here())endSearch();});
+
+/* правая кнопка мыши — поиск. Выделенный текст, поля и внешние ссылки сохраняют обычное меню */
+let chosen='',finger=false;
+addEventListener('pointerdown',e=>{finger=e.pointerType==='touch';chosen=String(getSelection());},{capture:true,passive:true});
+addEventListener('contextmenu',e=>{
+  if(e.target.closest?.('input,textarea'))return;
+  if(finger){e.preventDefault();return;}
+  if(chosen||e.target.closest?.('a[href^="http"]'))return;
+  e.preventDefault();getSelection().removeAllRanges();sk?endSearch():openSearch();
+});
+/* долгое нажатие пальцем — тоже поиск; экран темнеет уже во время нажатия */
+const press=$('press');let lp=null;
+const unpress=()=>{if(lp){clearTimeout(lp.t);if(!lp.fired)lp=null;}press.classList.remove('on');};
+addEventListener('touchstart',e=>{
+  unpress();lp=null;
+  if(e.touches.length!==1||sk||anim||e.target.closest('.rail,.search,input'))return;
+  const t=e.touches[0],me=lp={x:t.clientX,y:t.clientY,fired:false,t:0};press.classList.add('on');
+  me.t=setTimeout(()=>{if(lp!==me)return;me.fired=true;navigator.vibrate?.(10);A.held=true;openSearch();press.classList.remove('on');},440);
+},{passive:true});
+addEventListener('touchmove',e=>{const t=e.touches[0];if(lp&&!lp.fired&&Math.hypot(t.clientX-lp.x,t.clientY-lp.y)>9)unpress();},{passive:true});
+addEventListener('scroll',()=>{if(lp&&!lp.fired)unpress();},{passive:true});
+/* Safari показывает клавиатуру только в ответ на само касание, поэтому фокус ставится в момент отпускания */
+addEventListener('touchend',e=>{if(lp?.fired){e.preventDefault();input.focus({preventScroll:true});lp=null;setTimeout(()=>A.held=false,50);}else unpress();},{passive:false});
+addEventListener('touchcancel',()=>{unpress();lp=null;A.held=false;},{passive:true});
 
 addEventListener('keydown',e=>{
-  if(!box.hidden&&box.classList.contains('open')){
-    const max=Math.min(res.length,80)-1;
-    if(e.key==='Escape'){e.preventDefault();closeSearch();$('find').focus();}
-    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();at=Math.max(0,Math.min(max,at+(e.key==='ArrowDown'?1:-1)));
-      const bs=list.querySelectorAll('button');bs.forEach((b,i)=>b.classList.toggle('cur',i===at));bs[at]?.scrollIntoView({block:'nearest'});}
+  if(sk){
+    if(e.key==='Escape'){e.preventDefault();cancelSearch();}
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();choose(at+(e.key==='ArrowDown'?1:-1));}
     else if(e.key==='Enter'&&document.activeElement===input){e.preventDefault();pick(at);}
-    else if(e.key==='Tab'){const f=[...box.querySelectorAll('input,button')];const i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus();}
     return;
   }
   if(e.target.matches('input,textarea,select'))return;
   if(e.key==='/'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')){e.preventDefault();openSearch();return;}
+  if(document.body.dataset.view==='line'&&/^\d$/.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openSearch(e.key);return;}
   if(document.body.dataset.view!=='line')return;
   if(cur){
     if(e.key==='Escape')close();
@@ -345,14 +523,16 @@ addEventListener('pagehide',()=>{try{sessionStorage.setItem('bh.y',Math.round(do
 A.line={
   show(id,smooth){
     const hit=id&&nodes.find(n=>n.events.some(e=>e.id===id));
-    if(hit)open(hit.i,!smooth);
+    if(hit)smooth?go(hit):open(hit.i,true);
     queue();
   },
   saved:0,
   /* Safari выгружает вкладки: место в ленте возвращаем после перезагрузки */
   get live(){return live;},enter,out,stay,
+  /* видимые части ленты: за пальцем при перелистывании идут только они */
+  pieces(){return [...items.slice(lo0,hi0+1),axis,pin,rail];},
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
-  leave(){this.saved=pos();put(0,-1);near(0,-1);live=false;main.classList.remove('away');},
+  leave(){stop();chase.on=false;this.saved=pos();put(0,-1);near(0,-1);live=false;main.classList.remove('away');},
   back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}
 };
 })();
