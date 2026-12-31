@@ -293,14 +293,12 @@ vt.addEventListener('submit',e=>{
 
 /* ---------- переходы ---------- */
 const ORDER={line:0,q:1,a:1,test:2},NAMES={line:'Лента',q:'Вопросы',a:'Вопросы',test:'Тест'};
-const tabs=document.querySelector('.tabs'),brand=$('brand');
+const brand=$('brand');
 let view='line',booted=false;
 /* вкладка откликается сразу, не дожидаясь страницы */
 let dest='line';
 function nav(v){
   dest=v;
-  tabs.querySelectorAll('a').forEach(a=>{const on=a.dataset.t===(v==='a'?'q':v);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');});
-  glider(tabs);
   say($('sec'),NAMES[v]);
   brand.setAttribute('aria-label',`Внешняя политика Беларуси. Раздел: ${NAMES[v]}. Открыть следующий`);
 }
@@ -346,7 +344,7 @@ function arrive(to,x,y){
 let swiped=false;
 addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
 /* пока старая страница уходит, новые нажатия только меняют цель: уход не начинается заново */
-const cover=$('curtain');let turned=0,going=null,timer=0,anim=null;
+const cover=$('curtain');let turned=0,way=0,going=null,timer=0,anim=null;
 const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim=null;};
 function lift(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
 const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
@@ -356,7 +354,7 @@ function route(){
   booted=true;swiped=false;nav(to);
   if(still||same){
     if(going){if(same&&view==='line')A.line.stay();lift();}
-    apply(h);
+    apply(h);way=0;
     if(to==='line'){if(!A.line.live)A.line.enter(!first);}else if(first&&!calm.matches)arrive(to,0,1);
     return;
   }
@@ -367,7 +365,8 @@ function route(){
     else if(ORDER[to]!==ORDER[was]){x=ORDER[to]>ORDER[was]?1:-1;y=0;}
     else if(to==='q')y=-1;
     /* перелистнули пальцем: новая страница входит с той стороны, куда вёл жест */
-    if(turned){x=turned*3;y=0;turned=0;}
+    if(turned){x=turned*3;y=0;turned=0;}else if(way){x=way;y=0;}
+    way=0;
     apply(h);uncover();unhook?.();
     if(to==='line')A.line.enter();else arrive(to,x,y);
   };
@@ -376,15 +375,23 @@ function route(){
   else{anim=cover.animate([{opacity:0},{opacity:1}],{duration:120,easing:'ease-out',fill:'forwards'});anim.onfinish=go;}
 }
 addEventListener('hashchange',route);
-/* на телефоне разделы меняются по кругу нажатием на название */
+/* разделы меняются по кругу нажатием на название */
 const NEXT={line:'#/q',q:'#/test',a:'#/test',test:'#/'};
-brand.addEventListener('click',()=>{location.hash=NEXT[dest];});
-const phone=()=>{brand.disabled=wide.matches;};
-phone();wide.addEventListener('change',phone);
+const PREV={line:'#/test',q:'#/',a:'#/',test:'#/q'};
+const step=d=>{way=d;location.hash=(d>0?NEXT:PREV)[dest];};
+brand.addEventListener('click',()=>step(1));
+/* компьютер: двойной щелчок по свободному месту справа — следующий раздел, слева — предыдущий */
+const onText=(el,x,y)=>[...el.childNodes].some(n=>{if(n.nodeType!==3||!n.data.trim())return false;
+  const r=document.createRange();r.selectNodeContents(n);return [...r.getClientRects()].some(b=>x>b.left-6&&x<b.right+6&&y>b.top-4&&y<b.bottom+4);});
+const spare=e=>wide.matches&&e.button===0&&!e.target.closest('a,button,input,textarea,label,.panel,.rail,.search,.strip li')&&!onText(e.target,e.clientX,e.clientY);
+let sought=0;
+addEventListener('pointerdown',e=>{if(document.body.classList.contains('seeking'))sought=e.timeStamp;},{capture:true,passive:true});
+addEventListener('mousedown',e=>{if(e.detail>1&&spare(e))e.preventDefault();});
+addEventListener('dblclick',e=>{if(spare(e)&&e.timeStamp-sought>700)step(e.clientX<innerWidth/2?-1:1);});
 /* ---------- перелистывание на телефоне ----------
    влево — следующий раздел, вправо — предыдущий, по кругу. Части страницы идут за пальцем волной:
    ближние к пальцу впереди, дальние чуть отстают */
-const PREV={line:'#/test',q:'#/',a:'#/',test:'#/q'},turnEl=$('turn');
+const turnEl=$('turn');
 let sw=null,unhook=null,swR=0;
 const partsOf=v=>v==='line'?A.line.pieces():[...{q:vq,a:va,test:vt}[v].querySelectorAll(v==='q'?'h2,.qlist li':v==='a'?'.back,.ans>.s-era,.ans-title,.full h3,.full p,.full li,.short p,.short li,.strip':'.test>*')];
 const need2=()=>innerWidth*.3;
@@ -440,7 +447,7 @@ addEventListener('touchend',e=>{
 },{passive:true});
 addEventListener('touchcancel',()=>{if(sw?.on)release(false);sw=null;},{passive:true});
 
-const refit=()=>{glider(tabs);const s=vt.querySelector('.seg');if(s)glider(s);};
+const refit=()=>{const s=vt.querySelector('.seg');if(s)glider(s);};
 addEventListener('resize',refit);document.fonts?.ready.then(refit);
 route();
 })();

@@ -27,8 +27,6 @@ ul,ol{list-style:none}
 /* всё название вместе с подписью — одна кнопка */
 .top h1 button::after{content:"";position:absolute;inset:-6px 0}
 .top h1 button:active{opacity:.6}
-.top h1 button:disabled{opacity:1;cursor:text;user-select:text}
-.top h1 button:disabled::after{content:none}
 .now{display:flex;font-size:12px;color:var(--t3);line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
 .now b{font-weight:500;color:var(--t2)}
 .now span:not(:empty)::before{content:"·";margin:0 5px}
@@ -47,7 +45,6 @@ ul,ol{list-style:none}
 
 /* phone: vertical */
 .stage{padding:calc(var(--top) + 8px) 0 112px}
-.tabs{display:none}
 .track{position:relative;z-index:1}
 .axis{position:fixed;left:23px;top:0;width:1px;height:100lvh;background:var(--line2);transform-origin:50% 0;pointer-events:none}
 .node::before{content:"";position:absolute;left:29px;top:23px;width:13px;height:1px;background:var(--line);transform-origin:0 50%;pointer-events:none}
@@ -105,9 +102,6 @@ a{color:inherit}
 
 /* вкладки */
 .glide{position:absolute;left:0;top:0;border-radius:7px;background:var(--t);transition:transform .42s var(--ease),width .42s var(--ease),height .42s var(--ease)}
-.tabs{position:relative;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px}
-.tabs a{position:relative;display:flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border-radius:7px;font-size:14px;color:var(--t2);text-decoration:none;transition:background .25s,color .25s}
-.tabs a.on{color:var(--inv)}
 
 /* вопросы */
 .page{padding:calc(var(--top) + 20px) 16px 48px}
@@ -272,9 +266,17 @@ a{color:inherit}
 .press.on{opacity:.55;transition:opacity .3s ease-in .13s}
 
 /* быстрый пролёт */
-.fog{position:fixed;inset:0;z-index:2;opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent 63px,rgb(var(--bgc)) 80px)}
 .spin{position:fixed;left:50%;top:46%;z-index:3;transform:translate(-50%,-50%) scale(.9);opacity:0;pointer-events:none;font-size:clamp(104px,30vw,220px);font-weight:600;letter-spacing:-.06em;line-height:1;font-variant-numeric:tabular-nums}
-.fog,.spin{will-change:opacity}
+.spin{will-change:opacity;transition:opacity .16s linear}
+/* чем быстрее лента, тем меньше дат видно */
+.near.node{transition:opacity .22s ease-out}
+:is(.v1,.v2,.v3) .r1,:is(.v2,.v3) .r2,.v3 .r3{visibility:hidden}
+/* прозрачность стоит дорого, поэтому она только у дат рядом с экраном */
+:is(.v1,.v2,.v3) .near.r1,:is(.v2,.v3) .near.r2,.v3 .near.r3{visibility:visible;opacity:0}
+/* верх экрана занимает счётчик, даты проходят под линией */
+.geared .node.up,.geared .track .period>div{visibility:hidden}
+.geared .track .r3.down{visibility:visible;opacity:1}
+.track .node:is(.hit,.sel){visibility:visible;opacity:1}
 
 /* перелистывание */
 .turn{position:fixed;left:50%;top:50%;z-index:9;opacity:0;pointer-events:none;font-size:34px;font-weight:600;letter-spacing:-.03em;color:var(--t2);transform:translate(-50%,-50%);transition:color .2s,scale .3s var(--ease)}
@@ -282,8 +284,6 @@ a{color:inherit}
 .led{transition:none!important;will-change:translate,opacity}
 
 @media not all and (min-width:900px) and (min-height:520px){
-  /* на полной скорости слова уже скрыты; здесь гаснут и их края у самой линии */
-  .flown .node button,.flown .period>div{visibility:hidden}
   .search.open{pointer-events:auto;touch-action:none}
   .search.open::before{opacity:1}
   .search.open #results,.search.open #results *{touch-action:pan-y}
@@ -322,13 +322,9 @@ a{color:inherit}
 @media (min-width:900px) and (min-height:520px){
   :root{--top:80px}
   body[data-view=line]{overflow:hidden}
-  body[data-view=line] .veil-top,.veil-rail,#sec{display:none}
-  .now span:not(:empty)::before{content:none}
+  body[data-view=line] .veil-top,.veil-rail{display:none}
   .top{padding:0 32px;right:auto;width:100vw}
   .top h1{font-size:17px}
-  .tabs{display:grid}
-  .tabs a{min-width:96px}
-  .top::after{content:"";flex:1}
   .stage{position:fixed;z-index:1;inset:80px 0 80px;padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab}
   .stage::-webkit-scrollbar{display:none}
   .stage.drag{cursor:grabbing;user-select:none}
@@ -338,6 +334,8 @@ a{color:inherit}
   .stage.opened+.axis{translate:0 calc(144px - 50vh)}
   .period,.year,.node{position:absolute;left:var(--x)}
   .slide{transition:translate .45s var(--ease)}
+  .node.near.slide{transition:translate .45s var(--ease),opacity .22s ease-out}
+  .top h1 button:hover{opacity:.7}
   .period,.period:first-child{top:0;bottom:0;width:300px;padding:0;pointer-events:none}
   .period div{position:absolute;left:0;right:12px;bottom:calc(50% + 28px);transition:opacity .25s}
   .period h2{font-size:34px}
@@ -345,6 +343,8 @@ a{color:inherit}
   .year.pin{display:none}
   .year{top:50%;margin:0;transform:translate(-50%,-50%)}
   .node{top:50%;width:0;height:0}
+  /* даты вдали от экрана браузер не считает и не рисует */
+  .node:not(.near){content-visibility:hidden}
   .node .dot{left:-4px;top:-4px}
   .node>button{position:absolute;left:-12px;width:218px;padding:6px 12px;min-height:0;border-radius:10px;transition:opacity .25s}
   .node::before{left:0;top:auto;width:1px;height:24px}
@@ -366,14 +366,10 @@ a{color:inherit}
   .panel .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
   .panel .cols>div+div h3{margin-top:14px}
   .rail{padding:10px 32px 14px;gap:6px;cursor:pointer}
-  .fog{inset:-24vh 0;background:linear-gradient(rgb(var(--bgc)) calc(50% - 60px),transparent calc(50% - 16px),transparent calc(50% + 16px),rgb(var(--bgc)) calc(50% + 60px))}
   .spin{top:calc(50% - 15vh);font-size:clamp(120px,17vw,260px)}
   /* поиск: строка по центру, линия опускается и освобождает место */
-  .track,.axis,.fog{--sink:clamp(96px,20vh,220px)}
-  .seeking .stage .track,.seeking .stage+.axis,.seeking .fog{translate:0 var(--sink)}
-  .fog{transition:translate .45s var(--ease)}
-  .stage.opened~.fog{translate:0 calc(144px - 50vh)}
-  .seeking .spin{visibility:hidden}
+  .track,.axis{--sink:clamp(96px,20vh,220px)}
+  .seeking .stage .track,.seeking .stage+.axis{translate:0 var(--sink)}
   .seeking .node .x{-webkit-line-clamp:3}
   .seeking .node:not(.hit) .x{color:var(--t3)}
   .search-box{width:min(620px,60vw);height:auto;margin:0 auto;padding:calc(var(--top) + 1.5vh) 0 0}
@@ -415,7 +411,7 @@ a{color:inherit}
   .node>button:hover .x,.quote:hover{color:var(--t)}
   .quote:hover{border-color:var(--t)}
   .ask:hover,.qlist a:hover{border-color:var(--t)}
-  .btn:not(.solid):not(:disabled):hover,.tabs a:not(.on):hover{background:var(--hover)}
+  .btn:not(.solid):not(:disabled):hover{background:var(--hover)}
   .opts button:not(:disabled):hover{border-color:var(--t)}
   .pick:hover{border-color:var(--t2)}
   .pick-in button:hover{background:var(--hover);color:var(--t)}
@@ -487,6 +483,14 @@ a{color:inherit}
 @supports (content-visibility:hidden){#v-line[hidden]{display:block!important;content-visibility:hidden}}
 /* низкое окно на компьютере: одна подсказка и меньший ход линии, чтобы тексты под ней не обрезались */
 @media (min-width:900px) and (min-height:520px) and (max-height:660px){
-  .track,.axis,.fog{--sink:76px}
+  .track,.axis{--sink:76px}
   #results li:nth-child(n+2){display:none}
 }
+/* телефон: рост короче, чтобы за пальцем не оставалось пустых мест */
+@media (max-width:899px),(max-height:519px){@media (prefers-reduced-motion:no-preference){
+  .node.near.in::before{transition-duration:.34s,.2s}
+  .node.near.in .dot{transition-duration:.34s,.25s,.3s}
+  .node.near.in>button{transition:transform .46s var(--ease) var(--d,0s),opacity .24s var(--d,0s)}
+  .year.near.in{transition:transform .4s var(--ease) var(--d,0s),opacity .22s var(--d,0s)}
+  .period.near.in>div{transition:transform .5s var(--ease) var(--d,0s),opacity .3s var(--d,0s)}
+}}
