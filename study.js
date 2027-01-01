@@ -377,13 +377,12 @@ function land(s){
   s.name.parentElement.style.visibility='hidden';const back=()=>{s.name.parentElement.style.visibility='';};
   ghost=vq.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(8px)'}],{duration:340,easing:'cubic-bezier(.3,0,.6,1)',fill:'forwards'});
   const g=ghost,end=()=>{back();if(ghost===g)bury();};g.onfinish=end;g.oncancel=back;
-  const h=innerHeight,w=innerWidth,line=va.querySelector('.strip-line'),lr=line.getBoundingClientRect(),y=lr.top,L=lr.width,T=600,cross=.34;
-  /* разряд рвётся во всю ширину экрана, падает вниз и, теряя силу, выпрямляется в линию дат */
+  const h=innerHeight,w=innerWidth,line=va.querySelector('.strip-line'),lr=line.getBoundingClientRect(),y=lr.top,T=600;
+  /* свет уходит во всю ширину экрана, опускается и, теряя силу, становится линией дат */
   const a1=Math.min(w,lr.right);line.animate([{opacity:0},{opacity:0,offset:.86},{opacity:1}],{duration:T});
-  spark=Bolt.run({y:s.y-75,h:150,ms:T,draw(q,pen){
-    const e=unit(q/cross),o=1-(1-e)**3,f=unit((q-cross)/(.9-cross)),d=f*f*(3-2*f),yy=s.y+(line.getBoundingClientRect().top+.5-s.y)*d;
-    pen.move(yy-75);pen.line(s.x0*(1-o),s.x1+(a1-s.x1)*o,yy,{amp:(5+7*e)*(1-d),o:1-unit((q-.86)/.14),k:1.2*(1-d*.5),pin:e<1||d>.9});
-  }});
+  const G={w:a1,x0:s.x0,x1:s.x1,y:s.y,to:()=>line.getBoundingClientRect().top+.5};
+  spark=Light.run({y:s.y-140,h:280,ms:T,draw:(q,pen)=>Light.scene.spread(q,pen,G)});
+
   const t=$('flip'),r=t.getBoundingClientRect(),k=size/parseFloat(getComputedStyle(t).fontSize);
   t.animate([{transformOrigin:'0 0',transform:`translate(${from.left-r.left}px,${from.top+from.height/2-r.top-r.height*k/2}px) scale(${k})`},{transformOrigin:'0 0',transform:'none'}],{duration:620,easing:'cubic-bezier(.5,0,.1,1)'});
   /* остальное открывается, когда линия проходит мимо */
@@ -410,11 +409,9 @@ function home(h){
   add(t,[{transformOrigin:'0 0',transform:fly?`translate(${(n.left-r.left)*m}px,${c-r.height*z1/2-r.top}px) scale(${z1})`:'none',opacity:0,filter:'blur(4px)'}],{duration:190,easing:'cubic-bezier(.5,0,.9,.6)'});
   add(s.name,[{transformOrigin:'0 0',transform:fly?`translate(${(r.left-n.left)*(1-m)}px,${c-n.height*z2/2-n.top}px) scale(${z2})`:'none',opacity:0,filter:'blur(4px)'},{transformOrigin:'0 0',transform:'none',filter:'blur(0)'}],{duration:380,delay:120,easing:'cubic-bezier(.1,.6,.2,1)',fill:'backwards'});
   all.push(...wheel.rise(110));
-  /* линия дат снова заряжается, стягивается к номеру и уходит в имя раздела */
-  const a0=Math.max(0,lr.left),b0=Math.max(a0,Math.min(w,lr.right)),ray=Bolt.run({y:lr.top-75,h:150,ms:430,draw(q,pen){
-    const e=unit(q/.74),d=e*e*(3-2*e),z=unit((q-.74)/.26),yy=lr.top+(s.y-lr.top)*d;
-    pen.move(yy-75);pen.line(a0+(s.x0-a0)*d,(b0+(s.x1-b0)*d)*(1-z)+s.x0*z,yy,{amp:8*Math.sin(Math.PI*Math.min(1,e*.8+.05)),o:.5+.5*unit(e*3),k:1.2,dir:-1});
-  }});
+  /* линия дат наливается светом, стягивается к номеру и уходит в имя раздела */
+  const a0=Math.max(0,lr.left),b0=Math.max(a0,Math.min(w,lr.right)),ray=Light.run({y:lr.top-140,h:280,ms:430,draw:(q,pen)=>Light.home(q,pen,{a0,b0,from:lr.top,x0:s.x0,x1:s.x1,y:s.y})});
+
   all.push(ray);ray.onfinish=()=>{freed=true;wheel.loose();};
   /* кольцо разделов отпускают ровно один раз; keep — его тут же подхватывает новый луч */
   let freed=false;

@@ -7,7 +7,7 @@
        busy()  true — палец занят другим жестом, колесо не трогать
      w.go(i)  докрутить   w.set(i)  поставить сразу   w.enter()  появиться с поворотом
      w.at  номер под указателем
-     w.fire()  имя раздела встаёт напротив номера, и от него к номеру бьёт разряд (bolt.js)
+     w.fire()  имя раздела встаёт напротив номера, и от него к номеру идёт луч света (light.js)
      w.hold()  то же положение сразу, без движения   w.loose()  кольцо разделов возвращается к своим номерам
      w.rise()  темы проступают на своих местах, без поворота
    Устройство: обод с выемкой у каждой темы и подпружиненный указатель, который в неё падает.
@@ -104,8 +104,6 @@ function mount(host,o){
   /* ход с жёсткой остановкой: быстро, чуть дальше зуба и назад в него; 1 — начало, 0 — на месте. Зуб встречается на x=.46 */
   const gear=x=>x>=1?0:(1-x)**3*Math.cos(3.4*x);
   function calmed(){const e=ent.on;ent.on=null;ent.rim=ent.ring=ent.disc=ent.v=0;ent.fan=99;if(e){for(const d of discs)d.el.classList.remove('live');cancelAnimationFrame(e.raf);e.bits.forEach(a=>{a.onfinish=null;a.end?a.end():a.cancel();});}}
-  /* разряд вдоль окружности колеса; A — угол, под которым она уходит за экран */
-  function sweep(q0,ms,draw){const A=Math.asin(Math.min(1,Math.max(cy,H-cy)/q0)),x=Math.max(0,cx+q0*Math.cos(A)-30);return Bolt.run({x,w:Math.max(40,cx+q0+30-x),h:H,ms,draw:(q,pen)=>draw(q,pen,A)});}
   let p=mod(o.start||0,N),v=0,now=-1,lo=0,hi=-1,shown='';
   function paint(force){
     const P=p+ent.rim,c=Math.round(P),f=P-c,fast=soft(unit((Math.abs(v)+ent.v-16)/26))*.85;
@@ -240,22 +238,11 @@ function mount(host,o){
     fire(){
       const t=mine(),d=-away(t.at),far=Math.abs(d-slip),turn=far<.02?0:110+Math.min(1,far/2)*70,y=cy,x0=cx+band.a,x1=cx+R-42,hub=core.querySelector('.wh-hub'),timers=[];
       stuck=true;slide(d,turn);
-      /* A — удар из центра, B — имя, C — номер, D — конец */
-      const A=Math.max(hub?50:30,turn*.62),B=A+(hub?75:20),C=B+50,D=C+45,later=(f,w)=>timers.push(setTimeout(f,w)),hx=cx+50,hb=cx+(band.b||0);
-      const an=Bolt.run({y:y-75,h:150,w:Math.min(innerWidth,x1+40),ms:D,draw(q,pen){
-        const ms=q*D,a=unit((ms-A)/(B-A)),c=unit((ms-B)/(C-B));
-        if(hub){
-          /* заряд собирается вокруг центра к той стороне, откуда ударит */
-          const g=unit(ms/A),s=2.3*(1-g*.75),o=.9*(1-a);pen.arc(cx,y,57,-s-.5*(1-g),-.05,{amp:3,o,k:1.4});pen.arc(cx,y,57,s+.5*(1-g),.05,{amp:3,o,k:1.4});
-          if(a)pen.line(hx,hx+(hb-hx)*a,y,{amp:7,pin:a===1,k:1.3});
-        }else{
-          /* на телефоне он стекается по кромке кольца с двух сторон к имени */
-          const g=unit(ms/B),l=70*(1-g)/band.a,o=1-c;pen.arc(cx,y,band.a,-l-46*(1-g)/band.a,-l*.2,{amp:3,o,k:2});pen.arc(cx,y,band.a,l+46*(1-g)/band.a,l*.2,{amp:3,o,k:2});
-        }
-        if(c)pen.line(x0,x0+(x1-x0)*c,y,{amp:4,k:3});
-      }});
-      if(hub)hub.animate([{transform:'none'},{transform:'scale(.9)',offset:.45},{transform:'scale(1.06)',offset:.6},{transform:'none'}],{duration:A+150,easing:'ease-out'});
-      later(()=>t.e.classList.add('mid'),Math.max(0,B-50));later(()=>{slot.classList.add('lit');host.classList.add('hit');},C-8);
+      const Z=Light.scene,later=(f,w)=>timers.push(setTimeout(f,w)),hx=cx+50,T={S:Z.S,C:Math.max(Z.C,turn+20)};T.H=T.C+(hub?95:60);const D=T.H+25;
+      const G={hub:!!hub,cx,cy,hx,x0,x1,band,R,rings:hub?[57,band.b-52-96,band.b-52,band.b,band.a,R]:[band.b,band.a,R]};
+      const an=Light.run({y:y-180,h:360,w:Math.min(innerWidth,x1+150),ms:D,draw:(q,pen)=>Z.fire(q*D,pen,G,T)});
+      if(hub)hub.animate([{transform:'none'},{transform:'scale(.92)',offset:.62},{transform:'scale(1.05)',offset:.74},{transform:'none'}],{duration:T.C+150,easing:'ease-out'});
+      later(()=>t.e.classList.add('mid'),Math.max(0,turn*.7));later(()=>{slot.classList.add('lit');host.classList.add('hit');},T.H-10);
       an.clear=()=>{timers.forEach(clearTimeout);an.end();slot.classList.remove('lit');host.classList.remove('hit');loose(host.closest('[hidden]')?0:320);};
       return {an,x0:hub?hx:x0,x1,y,name:rows[now].s};
     },
@@ -289,18 +276,16 @@ function mount(host,o){
         add(hub,[{transform:'scale(.3)',opacity:0},{transform:'scale(1.1)',opacity:1,offset:.6},{transform:'none'}],{duration:300});
         /* каждый замок отдаётся толчком: кольцо вспыхивает, когда встало */
         for(const [e,[a,b],z] of [[discs[1].el,T.disc,.55],[discs[0].el,T.ring,.84]]){e.classList.add('live');add(e,[{opacity:0,scale:z},{opacity:1,offset:.4},{scale:1.012,offset:.88},{opacity:1,scale:1}],{delay:a,duration:b*.52}).onfinish=()=>e.classList.remove('live');}
-        bits.push(Bolt.run({x:cx-90,y:cy-90,w:180,h:180,ms:lock(T.ring),draw(q,pen){const o=Math.min(1,q*6)*(1-soft(unit((q-.55)/.45))),z=q*9*d;for(let i=0;i<3;i++)pen.arc(cx,cy,58+q*8,z+i*2.094,z+i*2.094+1.5,{amp:4,o,k:1.6});}}));
       }else{
         add(core,[{opacity:0,transform:'translate3d(-46px,0,0)'},{opacity:1,offset:.35},{opacity:1,transform:'none'}],{duration:420});
-        /* центр за краем экрана, поэтому ток приходит по кромке кольца разделов */
-        bits.push(sweep(band.a,420,(q,pen,A)=>{const h=A*(2.3*(1-(1-q)**2)-1.1),t=A*(2.3*unit((q-.25)/.75)**1.4-1.1);if(h>t+.01)pen.arc(cx,cy,band.a,d*t,d*h,{amp:5,o:1-soft(unit((q-.7)/.3)),k:1.3});}));
       }
       add(body,[{opacity:0,...(!hub&&{transform:'translate3d(-46px,0,0)'})},{opacity:1,...(!hub&&{transform:'none'})}],{delay:T.fan[0],duration:360});
       add(slot,[{opacity:0,transform:'scale(1.7)'},{opacity:1,transform:'scale(.92)',offset:.6},{opacity:1,transform:'none'}],{delay:L-130,duration:260});
       add(pawl,[{opacity:0,translate:'26px 0'},{opacity:1,translate:'0 0'}],{delay:L-110,duration:200});
-      /* последний замок: заряд расходится от номера по краю обода */
-      const arc=()=>sweep(R,430,(q,pen,A)=>{const h=A*1.08*(1-(1-q)**2),t=A*1.08*unit((q-.18)/.82)**1.5,o=1-soft(unit((q-.6)/.4));for(const s of [-1,1])pen.arc(cx,cy,R,s*(.02+t),s*(.03+h),{amp:5,o,k:1.2});});
-      const wait=add(slot,[{},{}],{duration:L-20});wait.onfinish=()=>{if(ent.on===me){const a=arc();bits.push(a);if(me.rate>1)a.updatePlaybackRate(3);}};
+      /* свет на линиях механизма, по замкам изнутри наружу */
+      const times=hub?[lock(T.disc),lock(T.ring),L]:[0,lock(T.ring),L],all=end+60;
+      const G={hub:!!hub,cx,cy,x1:cx+R-42,d,A:Math.asin(Math.min(1,Math.max(cy,H-cy)/R)),locks:hub?[[band.b-52-96,band.b-52],[band.b,band.a],[R]]:[[],[band.b,band.a],[R]]};
+      bits.push(Light.run({w:Math.min(W,cx+R+150),h:H,ms:all,draw:(q,pen)=>Light.enter(q*all,pen,G,times)}));
     },
   };
 }

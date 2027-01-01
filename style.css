@@ -594,4 +594,4 @@ body[data-view=q] .veil-top{display:none}
 /* возврат: ответ гаснет поверх уже живого колеса, линия дат уходит обратно в кольцо */
 #v-a.leaving{position:fixed;left:0;right:0;z-index:4;pointer-events:none}
 #v-a.leaving *{pointer-events:none}
-.bolt{position:fixed;top:0;z-index:5;color:var(--t);pointer-events:none;will-change:transform}
+.light{position:fixed;top:0;z-index:5;color:var(--t);pointer-events:none;will-change:transform}
