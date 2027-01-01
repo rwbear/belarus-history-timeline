@@ -7,8 +7,9 @@
        busy()  true — палец занят другим жестом, колесо не трогать
      w.go(i)  докрутить   w.set(i)  поставить сразу   w.enter()  появиться с поворотом
      w.at  номер под указателем
-   Устройство: зубчатый обод с выемкой у каждой темы, подпружиненный указатель, который в неё падает,
-   и шестерни, сцепленные с внутренними зубьями. Тема удерживается так же, как в настоящей трещотке:
+     w.fire()  луч из центра к номеру
+   Устройство: обод с выемкой у каждой темы и подпружиненный указатель, который в неё падает.
+   На большом экране внутри стоят кольца (dials.js), каждое можно взять и вращать; на телефоне — зубья и шестерня. Тема удерживается так же, как в настоящей трещотке:
    у каждой выемки есть своя притягивающая сила, и разогнанное колесо перескакивает их, пока не замедлится.
    На экране живёт только видимый сектор; каждый кадр меняет лишь transform и opacity */
 (()=>{
@@ -18,12 +19,13 @@ const tag=(t,c,p)=>{const e=document.createElement(t);if(c)e.className=c;p?.appe
 const polar=(r,a)=>`${(r*Math.cos(a)).toFixed(2)} ${(r*Math.sin(a)).toFixed(2)}`;
 
 /* обод: линия с выемкой у каждой темы, деления и зубья внутрь */
-function rim(R,r,pitch,from,to){
+function rim(R,r,pitch,from,to,smooth){
   const a=pitch*RAD,cut=7/R,step=a/TEETH,h=8;let edge='',tick='',cog='';
   for(let i=from;i<=to;i++){
     const c=i*a;edge+=`${i===from?'M':'A'+R+' '+R+' 0 0 1 '}${polar(R,c-cut)}L${polar(R-6,c)}L${polar(R,c+cut)}`;
     for(let k=1;k<10;k++)tick+=`M${polar(R-(k===5?7:4),c+a*k/10)}L${polar(R,c+a*k/10)}`;
-    for(let k=0;k<TEETH;k++){const t=c+k*step;cog+=`${cog?'A'+r+' '+r+' 0 0 1 ':'M'}${polar(r,t-step*.3)}L${polar(r-h,t-step*.16)}A${r-h} ${r-h} 0 0 1 ${polar(r-h,t+step*.16)}L${polar(r,t+step*.3)}`;}
+    if(smooth)cog+=`${cog?'A'+r+' '+r+' 0 0 1 ':'M'}${polar(r,c)}`;
+    else for(let k=0;k<TEETH;k++){const t=c+k*step;cog+=`${cog?'A'+r+' '+r+' 0 0 1 ':'M'}${polar(r,t-step*.3)}L${polar(r-h,t-step*.16)}A${r-h} ${r-h} 0 0 1 ${polar(r-h,t+step*.16)}L${polar(r,t+step*.3)}`;}
   }
   return `<path d="${edge}"/><path class="fine" d="${tick}"/><path d="${cog}"/>`;
 }
@@ -52,8 +54,9 @@ function mount(host,o){
   });
 
   /* ---- размеры ---- */
+  let discs=[];/* внутренние кольца, см. dials.js */
   let W=0,H=0,R=0,r=0,cx=0,cy=0,reach=0,roomy=false,turns=[];
-  const IN=46;
+  const IN=46;let secs=[];
   function fit(){
     const w=innerWidth,h=innerHeight;if(w===W&&h===H)return;W=w;H=h;roomy=w>=900&&h>=520;
     const top=o.top?.()||0;
@@ -62,20 +65,15 @@ function mount(host,o){
     const half=Math.max(cy,h-cy);reach=Math.min(N/2-1,Math.ceil(Math.asin(Math.min(1,(half+50)/R))/RAD/PITCH));
     for(const [k,v] of Object.entries({'--R':R,'--cx':cx,'--cy':cy,'--in':IN}))host.style.setProperty(k,v+'px');
     host.classList.toggle('roomy',roomy);
-    body.innerHTML=`<svg width="1" height="1">${rim(R,r,PITCH,-reach-2,reach+2)}</svg>`;
-    const pr=(r-4)*COG/(N*TEETH),at=roomy?[-20,20]:[0];
+    body.innerHTML=`<svg width="1" height="1">${rim(R,r,PITCH,-reach-2,reach+2,roomy)}</svg>`;
+    const pr=(r-4)*COG/(N*TEETH),at=roomy?[]:[0];
     turns=at.map(k=>k*PITCH/TEETH);
     cogs.innerHTML=turns.map(a=>`<svg width="1" height="1" style="left:${cx+(r-4-pr)*Math.cos(a*RAD)}px;top:${cy+(r-4-pr)*Math.sin(a*RAD)}px">${cog(pr)}</svg>`).join('');
-    core.innerHTML='';
+    core.innerHTML='';discs=[];secs=[];
     if(roomy){
-      const g1=R-142,g2=R-176,L=R+4;let s='';
-      for(const q of [g1,g2,g2-60,g2-66,g2-150])if(q>70)s+=`<circle r="${q}"/>`;
-      for(const q of [g2-90,g2-108,g2-126])if(q>90)s+=`<circle class="dots" r="${q}"/>`;
-      for(const g of groups){const a=(g.from-.5)*PITCH*RAD;s+=`<path d="M${polar(66,a)}L${polar(g1,a)}"/><circle class="full" r="2.5" cx="${g1*Math.cos(a)}" cy="${g1*Math.sin(a)}"/>`;}
-      /* имена секторов стоят вдоль дуги и повторяются, чтобы хотя бы одно всегда было на виду */
-      groups.forEach((g,k)=>{const n=g.to-g.from+1,m=Math.max(1,Math.round(n/6)),q=(g1+g2)/2-4;
-        for(let j=0;j<m;j++){const a=(g.from-.5+n*(j+.5)/m)*PITCH*RAD,d=.36,id=`${ids}g${k}_${j}`;s+=`<path id="${id}" d="M${polar(q,a-d)}A${q} ${q} 0 0 1 ${polar(q,a+d)}" stroke="none"/><text><textPath href="#${id}" startOffset="50%" text-anchor="middle">${g.name}</textPath></text>`;}});
-      core.innerHTML=`<svg width="${2*L}" height="${2*L}" viewBox="${-L} ${-L} ${2*L} ${2*L}" style="left:${cx-L}px;top:${cy-L}px">${s}</svg><b class="wh-hub"></b>`;
+      const L=R+4;discs=DIALS.rings({R,r,N,PITCH,groups,id:ids});
+      core.innerHTML=discs.map(d=>`<svg class="disc" width="${2*L}" height="${2*L}" viewBox="${-L} ${-L} ${2*L} ${2*L}" style="left:${cx-L}px;top:${cy-L}px">${d.svg}</svg>`).join('')+'<b class="wh-hub"></b>';
+      discs.forEach((d,i)=>{d.el=core.children[i];});secs=[...core.querySelectorAll('[data-g]')];
     }
     shown='';paint(true);
   }
@@ -101,7 +99,7 @@ function mount(host,o){
     body.firstChild.style.transform=`rotate(${(-f*PITCH).toFixed(3)}deg)`;
     const rot=-p*PITCH;
     [...cogs.children].forEach((g,i)=>{g.style.transform=`rotate(${mod(turns[i]+180/COG+(rot*N*TEETH/COG),360).toFixed(2)}deg)`;});
-    if(core.firstChild)core.firstChild.style.transform=`rotate(${mod(rot,360).toFixed(3)}deg)`;
+    for(const d of discs)d.el.style.transform=`rotate(${mod(rot*d.m,360).toFixed(3)}deg)`;
     /* указатель идёт по краю обода: в выемке опущен, между выемками поднят */
     const gap=Math.abs(f)*PITCH*RAD*R,up=6*unit(gap/8);
     pawl.style.transform=`translateX(${up.toFixed(2)}px)`;
@@ -109,6 +107,7 @@ function mount(host,o){
     if(i!==now||force){
       const old=rows[now],cur=rows[i];old?.e.setAttribute('aria-selected','false');old?.e.classList.remove('on');cur.e.setAttribute('aria-selected','true');cur.e.classList.add('on');
       host.setAttribute('aria-activedescendant',cur.e.id);if(core.lastChild?.matches?.('.wh-hub'))core.lastChild.textContent=i+1;
+      for(const t of secs){const g=groups[t.dataset.g];t.classList.toggle('on',i>=g.from&&i<=g.to);}
       const first=now<0;now=i;if(!first&&!force){if(held)navigator.vibrate?.(5);o.pick?.(i);}
     }
   }
@@ -142,16 +141,21 @@ function mount(host,o){
     if(calm.matches||quick){p=mod(aim,N);v=0;aim=null;halt();lo=hi+1;rows.forEach(w=>{w.on=false;w.e.hidden=true;});paint();o.rest?.(now);return;}
     stiff=Math.max(6.5,24/Math.pow(Math.max(1,far),.42));run();
   }
+  /* внутреннее кольцо берут за него самого: рука ведёт кольцо, а колесо идёт туда, куда его повернёт передача */
+  const discAt=e=>{if(!discs.length||e.target.closest('.wh-row'))return null;const q=Math.hypot(e.clientX-cx,e.clientY-cy);return discs.find(d=>q<=d.a&&q>d.b)||null;};
+  const bearing=e=>Math.atan2(e.clientY-cy,e.clientX-cx)/RAD;
+  /* одно кольцо может состоять из нескольких полос */
+  let hot=0;const heat=d=>{const m=d?.m||0;if(m===hot)return;hot=m;for(const x of discs)x.el.classList.toggle('hot',x.m===m);};
   const step=d=>{const b=aim??Math.round(p);go(b+d);};
 
   let mute=0;
   host.addEventListener('pointerdown',e=>{
     if(e.button||held||o.busy?.())return;
-    const moving=Math.abs(v)>1.2;held={id:e.pointerId,x:e.clientX,y:e.clientY,on:false,moving,raw:0,a:0,touch:e.pointerType!=='mouse'};
+    const moving=Math.abs(v)>1.2;held={id:e.pointerId,x:e.clientX,y:e.clientY,on:false,moving,raw:0,a:0,touch:e.pointerType!=='mouse',disc:discAt(e)};
     if(moving){aim=null;take(e);}
   });
   function take(e){
-    const g=held;g.on=true;aim=null;g.a=angle(e);g.base=g.raw=ungrip(p);v=Math.abs(v)>1.2?0:v;host.classList.add('held');
+    const g=held;g.on=true;aim=null;g.a=g.disc?bearing(e):angle(e);g.turn=0;heat(g.disc);g.base=g.raw=ungrip(p);v=Math.abs(v)>1.2?0:v;host.classList.add('held');
     try{host.setPointerCapture(g.id);}catch{}o.grab?.();run();
   }
   addEventListener('pointermove',e=>{
@@ -159,11 +163,13 @@ function mount(host,o){
     if(!g.on){
       if(o.busy?.()){held=null;return;}
       const x=Math.abs(e.clientX-g.x),y=Math.abs(e.clientY-g.y);
-      if(g.touch){if(x>11&&x>y*1.6){held=null;return;}if(y<6||y<x*.7)return;}else if(Math.hypot(x,y)<4)return;
+      if(g.disc){if(Math.hypot(x,y)<(g.touch?7:4))return;}
+      else if(g.touch){if(x>11&&x>y*1.6){held=null;return;}if(y<6||y<x*.7)return;}else if(Math.hypot(x,y)<4)return;
       take(e);g.went=true;
     }
-    if(Math.abs(e.clientY-g.y)>5)g.went=true;
-    g.raw=g.base-(angle(e)-g.a);g.t=e.timeStamp;
+    if(Math.abs(e.clientY-g.y)>5||g.disc&&Math.abs(e.clientX-g.x)>5)g.went=true;
+    if(g.disc){const a=bearing(e);g.turn+=mod(a-g.a+180,360)-180;g.a=a;g.raw=g.base-g.turn/PITCH/g.disc.m;}
+    else g.raw=g.base-(angle(e)-g.a);g.t=e.timeStamp;
   },{passive:true});
   const drop=e=>{
     const g=held;if(!g||e.pointerId!==g.id)return;held=null;host.classList.remove('held');if(!g.on)return;
@@ -173,6 +179,8 @@ function mount(host,o){
     run();
   };
   addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+  /* под курсором кольцо чуть светлее: видно, что его можно взять */
+  host.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!held)heat(discAt(e));},{passive:true});host.addEventListener('pointerleave',()=>{if(!held)heat(null);});
   host.addEventListener('dragstart',e=>e.preventDefault());
   host.addEventListener('click',e=>{
     if(performance.now()<mute)return;const w=e.target.closest('.wh-row');if(!w)return;
@@ -201,6 +209,17 @@ function mount(host,o){
   return {
     get at(){return now;},get held(){return !!held?.on;},fit,
     go,set:i=>go(i,true),
+    get still(){return !raf&&!held;},
+    /* луч: из центра к номеру. Возвращает анимацию и место, где луч остановился */
+    fire(){
+      if(!roomy)return null;const x0=cx+46,x1=cx+R-42,b=tag('i','wh-beam',host),hub=core.querySelector('.wh-hub');
+      b.style.cssText=`left:${x0}px;top:${cy-1}px;width:${x1-x0}px`;
+      hub?.animate([{transform:'none'},{transform:'scale(.93)',offset:.35},{transform:'none'}],{duration:340,easing:'ease-out'});
+      const an=b.animate([{transform:'scaleX(0)'},{transform:'none'}],{duration:230,easing:'cubic-bezier(.5,0,.35,1)',fill:'forwards'});
+      setTimeout(()=>{if(b.isConnected)slot.classList.add('lit'),host.classList.add('hit');},190);
+      an.clear=()=>{b.remove();slot.classList.remove('lit');host.classList.remove('hit');};
+      return {an,x0,x1,y:cy,name:rows[now].s};
+    },
     stop(){halt();held=null;host.classList.remove('held');if(v||aim!==null||p!==now){aim=null;v=0;p=now;paint();}},
     /* появление: колесо докручивается до своей темы */
     enter(d=1){if(calm.matches)return;const to=now;p=to-3.2*d;aim=to;v=0;stiff=8;paint();run();

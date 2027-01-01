@@ -728,7 +728,7 @@ addEventListener('touchstart',e=>{
 /* долгое нажатие пальцем — тоже поиск. Это одно движение: пока палец держат, даты складываются
    в линию к нему, и на той же линии открывается поиск. Отпустили раньше — раскрываются обратно */
 const press=$('press');let lp=null;
-const unpress=()=>{if(!lp||lp.fired)return;clearTimeout(lp.t);if(lp.on){if(document.body.dataset.view==='line')fold(false,{y:lp.y,ms:320});else press.className='press';}lp=null;};
+const unpress=()=>{if(!lp||lp.fired)return;clearTimeout(lp.t);if(lp.on){press.className='press';if(document.body.dataset.view==='line'&&!wide.matches)fold(false,{y:lp.y,ms:320});}lp=null;};
 addEventListener('touchstart',e=>{
   unpress();lp=null;
   if(e.touches.length!==1||sk||carry||anim||mv||pace>.05||e.target.closest('.rail,.search,input'))return;

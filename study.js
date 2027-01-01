@@ -16,7 +16,7 @@ function renderWheel(){
     label:'Вопросы',start:store.get('q',1)-1,top:()=>wide.matches?0:60,
     items:questions.map((t,i)=>({title:/ гг?\.$/.test(t)?t:t.replace(/\.$/,''),note:`Открыть · ${dates(A.group(A.ofQ(i+1)).length)}`})),
     groups:GROUPS.map(([name,a,b])=>({name,from:a-1,to:b-1})),
-    busy:()=>!!sw?.on||A.held,grab:()=>{sw=null;},
+    busy:()=>!!sw?.on||A.held||!!ghost||!!shot,grab:()=>{sw=null;},
     open:i=>{location.hash='#/q/'+(i+1);},
     rest:i=>store.set('q',i+1),
     /* подпись под названием показывает раздел, но не мелькает на ходу */
@@ -110,7 +110,9 @@ va.addEventListener('wheel',e=>{const sc=e.target.closest('.strip-scroll');if(!s
 va.addEventListener('pointerdown',e=>{const sc=e.target.closest('.strip-scroll');slid=false;if(sc&&e.pointerType==='mouse'&&e.button===0)sd={sc,x:e.clientX,s:sc.scrollLeft};});
 addEventListener('pointermove',e=>{if(!sd)return;const dx=e.clientX-sd.x;if(Math.abs(dx)>5)slid=true;if(slid)sd.sc.scrollLeft=sd.s-dx;});
 addEventListener('pointerup',()=>{sd=null;});
+/* пока луч летит, Esc отменяет открытие */
 addEventListener('keydown',e=>{
+  if(shot&&view==='q'&&e.key==='Escape'){location.hash='#/q';return;}
   if(view!=='a'||!$('search').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='ArrowLeft'&&curQ>1)location.hash='#/q/'+(curQ-1);
   else if(e.key==='ArrowRight'&&curQ<54)location.hash='#/q/'+(curQ+1);
@@ -316,7 +318,11 @@ function nav(v,h,still){
   brand.setAttribute('aria-label',`Внешняя политика Беларуси. Раздел: ${NAMES[v]}. Открыть следующий`);
 }
 const idle=window.requestIdleCallback||(f=>setTimeout(f,700));let idling=0;
+/* колесо, которое ещё гаснет поверх открытого ответа */
+let shot=null,ghost=null;
+const bury=()=>{if(!ghost)return;const g=ghost;ghost=null;g.cancel();vq.classList.remove('leaving');shot?.an.clear();shot=null;vq.hidden=view!=='q';};
 function show(v){
+  bury();
   if(v===view)return;
   if(view==='line')A.line.leave();
   if(view==='q')wheel.stop();
@@ -360,7 +366,33 @@ let swiped=false;
 addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
 /* пока старая страница уходит, новые нажатия только меняют цель: уход не начинается заново */
 const cover=$('curtain');let wave=null,way=0,going=null,timer=0,anim=null;
-const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim=null;};
+const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim?.clear?.();anim=null;shot=null;};
+/* ---------- луч ----------
+   Бьёт из центра колеса к номеру, проходит через весь экран и опускается вниз: это и есть линия дат вопроса.
+   Название в это время само становится заголовком ответа */
+function land(s){
+  const from=s.name.getBoundingClientRect(),size=parseFloat(getComputedStyle(s.name).fontSize);
+  apply(going);const q=curQ;going=null;anim=null;
+  shot=s;vq.hidden=false;vq.classList.add('leaving');
+  s.name.parentElement.style.visibility='hidden';const back=()=>{s.name.parentElement.style.visibility='';};
+  ghost=vq.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(8px)'}],{duration:340,easing:'cubic-bezier(.3,0,.6,1)',fill:'forwards'});
+  const g=ghost,end=()=>{back();if(ghost===g)bury();};g.onfinish=end;g.oncancel=back;
+  const h=innerHeight,w=innerWidth,line=va.querySelector('.strip-line'),lr=line.getBoundingClientRect(),y=lr.top,L=lr.width,T=880,cross=.36;
+  /* линия: сначала во всю ширину, затем вниз */
+  line.animate([
+    {transform:`translate(${s.x0}px,${s.y-y}px) scale(${(s.x1-s.x0)/L},2)`,backgroundColor:'var(--t)',easing:'cubic-bezier(.3,.1,.2,1)'},
+    {transform:`translate(0,${s.y-y}px) scale(${w/L},1.5)`,backgroundColor:'var(--t)',offset:cross,easing:'cubic-bezier(.6,0,.15,1)'},
+    {transform:'none'}],{duration:T});
+  const t=$('flip'),r=t.getBoundingClientRect(),k=size/parseFloat(getComputedStyle(t).fontSize);
+  t.animate([{transformOrigin:'0 0',transform:`translate(${from.left-r.left}px,${from.top-r.top-6*k}px) scale(${k})`},{transformOrigin:'0 0',transform:'none'}],{duration:620,easing:'cubic-bezier(.5,0,.1,1)'});
+  /* остальное открывается, когда линия проходит мимо */
+  [...va.querySelectorAll('.back,.ans>.s-era,.full h3,.full p,.full li')].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>r.height&&r.bottom>0&&r.top<h&&!e.closest('.fold'))
+    .forEach(([e,r])=>e.animate([{opacity:0,transform:'translateY(-10px)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:480,easing:A.EASE,fill:'backwards',delay:300+Math.max(0,(r.top-s.y)/(y-s.y))*260+Math.min(1,r.top/s.y)*60}));
+  [...va.querySelectorAll('.strip li')].map(e=>[e,e.getBoundingClientRect().left]).filter(([,l])=>l>-170&&l<w).forEach(([li,l])=>{
+    const o={duration:520,easing:A.EASE,fill:'backwards',delay:T*.78+l/w*220};
+    li.querySelector('i').animate([{transform:'scale(0)'},{}],o);li.firstChild.animate([{opacity:0,transform:`translateY(${li.classList.contains('up')?12:-12}px)`},{opacity:1,transform:'none'}],o);});
+}
+
 function unveil(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
 const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
 function route(){
@@ -389,6 +421,9 @@ function route(){
   };
   if(wave)wave.done.then(go);
   else if(view==='line')timer=setTimeout(go,A.line.out());
+  else if(to==='a'&&view==='q'&&wide.matches&&wheel.still&&wheel.at===h[1]-1&&(shot=wheel.fire())){const s=shot;anim=s.an;anim.onfinish=()=>{
+    /* пока луч летел, адрес мог смениться */
+    if(place(going)==='a'&&wheel.at===going[1]-1&&!going[2]){way=0;land(s);}else go();};}
   else{anim=cover.animate([{opacity:0},{opacity:1}],{duration:120,easing:'ease-out',fill:'forwards'});anim.onfinish=go;}
 }
 addEventListener('hashchange',route);

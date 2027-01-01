@@ -570,3 +570,16 @@ body[data-view=q] .veil-top{display:none}
 
 @media (hover:hover){.wh-row:not(.on) .wh-text:hover .wh-name:not(.wh-haze){color:var(--t);opacity:1!important}}
 @media(max-width:380px){.wh-name{font-size:13px;line-height:16px}}
+
+/* ---------- кольца и луч ---------- */
+.wh-core .disc{transition:stroke .3s}
+.wh-core text{transition:fill .4s}
+.wh-core text.on{fill:var(--t2)}
+.wh-core .disc .fine{transition:stroke .3s}
+.wh-core .disc.hot{stroke:var(--t3)}
+.wh-core .disc.hot .fine{stroke:var(--line2)}
+.wh-beam{position:absolute;height:2px;background:var(--t);transform-origin:0 50%;will-change:transform;pointer-events:none}
+.wh-slot.lit{background:var(--t);border-color:var(--t)}
+.hit .wh-row.on>b{color:var(--inv)}
+.wh-slot{z-index:0}.wh-row>b{transition:color .12s}
+#v-q.leaving{z-index:4;pointer-events:none;will-change:opacity,filter}
