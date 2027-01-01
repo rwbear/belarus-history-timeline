@@ -404,7 +404,7 @@ function drawTurn(){
   turnEl.style.opacity=t*(ok?1:.6);turnEl.style.transform=`translate(-50%,-50%) translateX(${-Math.sign(dx)*(1-t)*W*.4}px) scale(${ok?1:.94})`;
   if(ok!==sw.ok){sw.ok=ok;turnEl.classList.toggle('ok',ok);if(ok)navigator.vibrate?.(6);}
 }
-const clean=els=>els.forEach(([e])=>{e.style.translate='';e.style.opacity='';e.classList.remove('led');});
+const clean=els=>els.forEach(([e])=>{e.style.translate='';e.style.opacity='';e.classList.remove('led');if(view==='line')A.line.fresh();});
 function release(commit){
   const s=sw;sw=null;cancelAnimationFrame(swR);swR=0;if(!s?.on)return;
   const W=innerWidth,d=Math.sign(s.dx);turnEl.classList.remove('ok');
