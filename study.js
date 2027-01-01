@@ -312,15 +312,15 @@ let dest='line';
 function nav(v,h,still){
   const was=dest;dest=A.dest=v;
   const now=v==='line'?A.line.caption(h[0]==='e'?h[1]:null):v==='a'?`${+h[1]} из 54`:v==='q'?groupOf(wheel?wheel.at+1:store.get('q',1)):'Проверка дат';
-  A.caption(NAMES[v],now,still?0:way||(turned?turned.fwd?1:-1:0)||Math.sign(ORDER[v]-ORDER[was])||(v==='a'&&was==='a'?Math.sign(h[1]-curQ):v==='q'?-1:1)||1);
+  A.caption(NAMES[v],now,still?0:way||Math.sign(ORDER[v]-ORDER[was])||(v==='a'&&was==='a'?Math.sign(h[1]-curQ):v==='q'?-1:1)||1);
   brand.setAttribute('aria-label',`Внешняя политика Беларуси. Раздел: ${NAMES[v]}. Открыть следующий`);
 }
-const ready={},idle=window.requestIdleCallback||(f=>setTimeout(f,700));let idling=0;
+const idle=window.requestIdleCallback||(f=>setTimeout(f,700));let idling=0;
 function show(v){
   if(v===view)return;
   if(view==='line')A.line.leave();
   if(view==='q')wheel.stop();
-  delete ready[view];view=v;document.body.dataset.view=v;prepare();
+  view=v;document.body.dataset.view=v;prepare();
   $('v-line').hidden=v!=='line';vq.hidden=v!=='q';va.hidden=v!=='a';vt.hidden=v!=='test';
   if(v==='line')A.line.back();
 }
@@ -359,7 +359,7 @@ function arrive(to,x,y){
 let swiped=false;
 addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
 /* пока старая страница уходит, новые нажатия только меняют цель: уход не начинается заново */
-const cover=$('curtain');let turned=null,way=0,going=null,timer=0,anim=null;
+const cover=$('curtain');let wave=null,way=0,going=null,timer=0,anim=null;
 const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim=null;};
 function unveil(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
 const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
@@ -370,9 +370,9 @@ function route(){
   if(still||same){
     if(going){if(same&&view==='line')A.line.stay();unveil();}
     apply(h);way=0;
-    /* адрес успел вернуться, пока лист летел: перелистывать уже нечего */
-    if(turned){const l=turned;turned=null;drop(l);}
-    if(to==='line'){if(!A.line.live)A.line.enter(!first);}else if(first&&!calm.matches)arrive(to,0,1);
+    /* адрес успел вернуться, пока шла волна: открывать нечего */
+    if(wave){wave.back();wave=null;}
+    if(to==='line'){if(!A.line.live)A.line.enter(first?820:300);}else if(first&&!calm.matches)arrive(to,0,1);
     return;
   }
   const busy=going;going=h;if(busy)return;
@@ -384,11 +384,10 @@ function route(){
     if(way){x=way;y=0;}
     way=0;
     apply(h);uncover();
-    /* перелистнули пальцем: страницу уже видно под листом, она просто становится настоящей */
-    if(turned){const l=turned;turned=null;if(to==='line')A.line.enter(true);if(l.fwd)l.bare();if(l.ready)settle(l);return;}
-    if(to==='line')A.line.enter();else arrive(to,x,y);
+    const waved=wave;if(wave){wave.reveal();wave=null;}
+    if(to==='line')A.line.enter(waved?560:820);else arrive(to,x,y);
   };
-  if(turned)go();
+  if(wave)wave.done.then(go);
   else if(view==='line')timer=setTimeout(go,A.line.out());
   else{anim=cover.animate([{opacity:0},{opacity:1}],{duration:120,easing:'ease-out',fill:'forwards'});anim.onfinish=go;}
 }
@@ -406,96 +405,53 @@ let sought=0;
 addEventListener('pointerdown',e=>{if(document.body.classList.contains('seeking'))sought=e.timeStamp;},{capture:true,passive:true});
 addEventListener('mousedown',e=>{if(e.detail>1&&spare(e))e.preventDefault();});
 addEventListener('dblclick',e=>{if(spare(e)&&e.timeStamp-sought>700)step(e.clientX<innerWidth/2?-1:1);});
-/* ---------- перелистывание на телефоне ----------
-   влево — следующий раздел, вправо — предыдущий, по кругу. Страница переворачивается вместе с пальцем:
-   вперёд — поднимается нынешняя, а под ней уже лежит следующая; назад — предыдущая ложится поверх */
-const turnBox=$('turn');
-let sw=null;const leaves=[];
-/* снимок раздела, которого сейчас нет на экране: он раскладывается невидимо и сразу убирается */
-function preview(v){
-  if(v==='line')return A.line.sheet();
-  if(v==='q'){renderWheel();return wheelSheet();}
-  const key=[innerWidth,innerHeight].join();if(ready[v]?.key===key)return ready[v].s.cloneNode(true);
-  const el=vt;if(!run&&!vt.firstChild)setup(false);
-  el.hidden=false;el.style.cssText='position:fixed;left:0;right:0;top:0;visibility:hidden';
-  const seg=vt.querySelector('.seg');if(seg)glider(seg);
-  const s=capped(Turn.freeze(el));el.hidden=true;el.style.cssText='';ready[v]={key,s};return s.cloneNode(true);
-}
-/* соседние разделы раскладываются заранее, в свободную минуту: свайп начинается без заминки */
-function prepare(){if(wide.matches||idling)return;idling=1;setTimeout(()=>idle(()=>{idling=0;if(leaves.length||sw||going)return prepare();if(view!=='line')A.line.ready();if(view!=='q')renderWheel();if(view!=='test')preview('test');}),500);}
-const wheelSheet=()=>{const s=Turn.sheet(vq);s.append(wheel.sheet());return s;};
-const current=()=>view==='line'?A.line.sheet():view==='q'?wheelSheet():capped(Turn.freeze({a:va,test:vt}[view]));
-/* под шапкой страница растворяется и на снимке */
-function capped(s){const d=document.createElement('div');d.className='sheet-top';s.append(d);return s;}
-function drop(l){l.remove();const i=leaves.indexOf(l);if(i>=0)leaves.splice(i,1);document.body.classList.toggle('turning',!!leaves.length);}
-/* лист, который ещё летит: в ту же сторону — пусть летит дальше, в обратную — палец перехватывает его на ходу */
-function lift(d){
-  const fwd=d<0,last=leaves[leaves.length-1];let from=null;
-  if(last){
-    if(last.done&&last.fwd===fwd){if(leaves.length>2)drop(leaves[0]);}
-    else{if(last.done||last.fwd===fwd)from=last.t;leaves.slice().forEach(drop);}
-  }
-  const to=(fwd?NEXT:PREV)[view],v=place(to.slice(2).split('/'));
-  const l=Turn.leaf({host:turnBox,page:fwd?current():preview(v),t:fwd?from??0:from??1,below:fwd&&leaves.length?leaves[0].box:null});
-  l.fwd=fwd;l.to=to;l.from=from;l.done=false;if(fwd)leaves.unshift(l);else leaves.push(l);
-  /* нижняя страница появляется кадром позже: в первом кадре лист ещё лежит и закрывает её целиком */
-  if(fwd){l.fill=()=>{l.fill=null;l.under(preview(v));};requestAnimationFrame(()=>requestAnimationFrame(()=>l.fill?.()));}
-  document.body.classList.add('turning');return l;
-}
-/* точка листа остаётся под пальцем; у самого корешка рычаг мал, поэтому там берётся точка подальше */
-function reachT(s,dx){
-  const W=innerWidth,l=s.leaf,f=l.from;let m;
-  if(l.fwd){const p=Math.max(s.x0,W*.62);m=dx>=0?0:l.at(p,p+dx);return f===null?m:f+(1-f)*m;}
-  m=dx<=0?1:l.at(W,dx/Math.max(W*.72,W-s.x0)*W);return f===null?m:f*m;
-}
-let swR=0;
-function drawTurn(){swR=0;if(sw?.leaf)sw.leaf.set(reachT(sw,sw.dx));}
-const far=()=>innerWidth*.3;
+/* ---------- смахивание на телефоне ----------
+   влево — следующий раздел, вправо — предыдущий, по кругу. Вслед за пальцем по экрану идёт мягкая волна:
+   страница перед ней размывается и исчезает, а за ней уже открывается новая — со своей собственной анимацией */
+/* соседние разделы готовятся заранее, в свободную минуту: переход не ждёт раскладки */
+function prepare(){if(wide.matches||idling)return;idling=1;setTimeout(()=>idle(()=>{idling=0;if(sw||going)return prepare();if(view!=='line')A.line.ready();if(view!=='q')renderWheel();if(view!=='test'&&!run&&!vt.firstChild)setup(false);}),500);}
+let sw=null,swR=0;
+/* начало хода легче, чем у пальца: волна входит в экран мягко, а к порогу её уже хорошо видно */
+const reachQ=s=>Math.max(0,Math.min(.94,s.dx*s.d/(innerWidth*.82)));
+function drawSwipe(){swR=0;if(sw?.wave)sw.wave.set(reachQ(sw));}
 function release(commit,v=0){
-  const s=sw,l=s?.leaf;sw=null;cancelAnimationFrame(swR);swR=0;if(!s?.on)return;
-  if(!l){if(commit)location.hash=(s.dx<0?NEXT:PREV)[view];return;}
-  l.set(reachT(s,s.dx));
-  const u=(reachT(s,s.dx+v*8)-reachT(s,s.dx))/8,away=l.fwd===commit;
-  l.done=commit;l.fill?.();
-  if(commit){
-    /* назад: прежняя страница остаётся под ложащимся листом снимком, настоящая под ними уже новая */
-    if(!l.fwd)l.under(current());
-    navigator.vibrate?.(6);turned=l;
-  }
-  l.fly(away?1:0,u).then(ok=>{if(ok)settle(l);});
-  if(commit)location.hash=l.to;
+  const s=sw;sw=null;cancelAnimationFrame(swR);swR=0;if(!s?.on)return;
+  const to=(s.d>0?PREV:NEXT)[view];
+  if(!s.wave){if(commit){way=-s.d;location.hash=to;}return;}
+  s.wave.set(reachQ(s));
+  if(!commit){s.wave.back();return;}
+  navigator.vibrate?.(6);way=-s.d;wave=s.wave;wave.cover(Math.abs(v));location.hash=to;
 }
-/* лист долетел раньше, чем появилась настоящая страница, — он её дождётся */
-function settle(l){if(turned===l){l.ready=true;return;}drop(l);}
 addEventListener('touchstart',e=>{
   if(sw?.on){release(false);return;}sw=null;
+  /* следующее движение началось раньше, чем закончилось прошлое: новая страница открывается сейчас же */
+  if(wave)wave.rush();
   const t=e.touches[0];
   /* края экрана принадлежат системному жесту «назад» */
-  if(wide.matches||e.touches.length!==1||going||turned||!$('search').hidden||t.clientX<22||t.clientX>innerWidth-22||e.target.closest('.rail,.strip,input'))return;
-  sw={x:t.clientX,y:t.clientY,x0:t.clientX,dx:0,on:false,leaf:null,trail:[]};
+  if(wide.matches||e.touches.length!==1||going&&!wave||!$('search').hidden||t.clientX<22||t.clientX>innerWidth-22||e.target.closest('.rail,.strip,input'))return;
+  sw={x:t.clientX,y:t.clientY,dx:0,d:0,on:false,wave:null,trail:[]};
 },{passive:true});
-function swMove(e){
+addEventListener('touchmove',e=>{
   if(!sw)return;if(A.held||wheel?.held||e.touches.length>1){if(sw.on)release(false);sw=null;return;}
   const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
   if(!sw.on){
     if(Math.abs(dy)>10&&Math.abs(dy)*1.6>Math.abs(dx)){sw=null;return;}
-    if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*2)return;
-    sw.on=true;sw.x+=Math.sign(dx)*12;
-    if(!calm.matches)sw.leaf=lift(Math.sign(dx));
+    if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*2||wave)return;
+    sw.on=true;sw.d=Math.sign(dx);sw.x+=sw.d*12;
+    if(!calm.matches)sw.wave=Wipe.start(sw.d);
   }
   sw.dx=t.clientX-sw.x;sw.trail.push([e.timeStamp,t.clientX]);if(sw.trail.length>5)sw.trail.shift();
-  if(!swR)swR=requestAnimationFrame(drawTurn);
-}
-function swEnd(e){
+  if(!swR)swR=requestAnimationFrame(drawSwipe);
+},{passive:true});
+addEventListener('touchend',e=>{
   if(!sw?.on){sw=null;return;}
   /* палец постоял — скорость прошлого движения уже не считается */
-  const a=sw.trail[0],b=sw.trail[sw.trail.length-1],v=b&&a&&b[0]>a[0]&&e.timeStamp-b[0]<70?(b[1]-a[1])/(b[0]-a[0]):0,d=sw.leaf?(sw.leaf.fwd?-1:1):Math.sign(sw.dx),path=sw.dx*d;
+  const a=sw.trail[0],b=sw.trail[sw.trail.length-1],v=b&&a&&b[0]>a[0]&&e.timeStamp-b[0]<70?(b[1]-a[1])/(b[0]-a[0]):0,path=sw.dx*sw.d;
   /* случайный взмах не считается: нужен либо путь в треть экрана, либо уверенный быстрый жест в ту же сторону */
-  const back=v*d<0&&Math.abs(v)>.15;
-  release(!back&&(path>=far()||(path>40&&v*d>.45)),v);
-}
-function swCancel(){if(sw?.on)release(false);sw=null;}
-addEventListener('touchmove',swMove,{passive:true});addEventListener('touchend',swEnd,{passive:true});addEventListener('touchcancel',swCancel,{passive:true});
+  const back=v*sw.d<-.15;
+  release(!back&&(path>=innerWidth*.3||(path>40&&v*sw.d>.45)),v);
+},{passive:true});
+addEventListener('touchcancel',()=>{if(sw?.on)release(false);sw=null;},{passive:true});
 
 const refit=()=>{const s=vt.querySelector('.seg');if(s)glider(s);};
 addEventListener('resize',refit);document.fonts?.ready.then(refit);

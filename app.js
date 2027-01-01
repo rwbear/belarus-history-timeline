@@ -377,17 +377,17 @@ const reach=y=>{let a=0,b=1;for(let i=0;i<14;i++){const m=(a+b)/2;if(bez(m,.1,1)
 const calmDelays=()=>{clearTimeout(dT);dT=0;for(let k=n0;k<=n1;k++)items[k].style.removeProperty('--d');};
 /* что сделать, когда лента появится */
 let after=null;
-function enter(quick){
+function enter(ms=820){
   live=true;frozen=false;main.classList.remove('away');
   if(dirty||wideNow!==wide.matches)measure();
   const p=pos(),[L,R]=edges(p),a=firstAfter(L),b=lastBefore(R),span=wideNow?len:VH;
   calmDown();b0=a;b1=b;
   if(!wideNow){Dy.fill(0);Hy.fill(0);mv=null;mute=-1;maxP=maxPos();}
-  main.classList.add('set');around(p,a,b);if(!quick){axis.classList.add('bare');rail.classList.add('bare');}void axis.offsetWidth;
+  main.classList.add('set');around(p,a,b);axis.classList.add('bare');rail.classList.add('bare');void axis.offsetWidth;
   if(!wideNow){
     /* линия рисуется сверху вниз, даты растут за ней */
-    G.fill(-1);J.fill(-1);O.fill(-1);hold=hush=calm.matches||quick?0:1;fold(!!after&&!quick,{y:0,all:false,ms:after?300:820});tide(p);
-  }else if(!quick&&!calm.matches){
+    G.fill(-1);J.fill(-1);O.fill(-1);hold=hush=calm.matches?0:1;fold(!!after,{y:0,all:false,ms:after?300:ms});tide(p);
+  }else if(!calm.matches){
     for(let k=a;k<=b;k++){const f=Math.min(1,Math.max(0,(P[k]+off(k)-p)/span));items[k].style.setProperty('--d',Math.round(DRAW*reach(f))+'ms');}
     clearTimeout(dT);dT=setTimeout(calmDelays,DRAW+100);
   }
@@ -789,25 +789,6 @@ A.line={
   get live(){return live;},enter,out,stay,
   /* размеры ленты, пока она скрыта: первый переход к ней не ждёт раскладки */
   ready(){if(wide.matches)return;measure();ready=true;if(document.body.dataset.view!=='line'){docH=P[N-1]+items[N-1].offsetHeight+112;maxP=Math.max(0,docH-VH);shores();dirty=true;}},
-  /* снимок ленты на её месте — для перелистывания. Чужой разметки не требует: всё посчитано в P */
-  sheet(){
-    const here=document.body.dataset.view==='line';
-    if(here?dirty:!ready)this.ready();
-    const p=here?pos():Math.max(0,Math.min(maxP,this.saved)),s=Turn.sheet(main),ol=track.cloneNode(false);
-    s.classList.remove('spun','away');ol.style.cssText=track.style.cssText+';position:absolute;inset:0';
-    s.append(axis.cloneNode(true),ol);
-    for(let k=firstAfter(p-20);k<N&&P[k]<p+VH+20;k++){
-      const el=items[k],c=el.cloneNode(true),t=kind[k],own=cur?.k===k,y=P[k]-p+KNOB[k];
-      const x=own||calm.matches?1:Math.min(unit((b0y-y)/(b0y-low[k])),unit((y-t1y)/(high[k]-t1y))),e=1-(1-x)*(1-x),f=here&&O[k]>=0&&!own?O[k]:1,w=c.querySelector('.w').style;
-      c.classList.remove('glued');c.classList.add('near');c.style.cssText=`position:absolute;margin:0;top:${P[k]-p}px;left:${el.offsetLeft}px;${t==='year'?'':'right:0'}`;
-      if(t==='year'){const m=Math.min(1,e*1.3);w.translate='';w.scale=.55+.45*m;w.opacity=unit(m*1.5-.1);}
-      else{const g=e*f,b=c.firstElementChild.style;b.translate=b.opacity=w.scale='';w.translate=`${-40*(1-g)}px 0`;w.opacity=unit(g*1.35-.12);
-        if(t==='node'){c.querySelector('.st').style.scale=`${g} 1`;c.querySelector('.dot').style.scale=.5+.5*g;}}
-      ol.append(c);
-    }
-    s.append(main.querySelector('.veil-rail').cloneNode(true),rail.cloneNode(true));
-    return Turn.tidy(s);
-  },
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
   leave(){stop();chase.on=false;this.saved=pos();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
   back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}

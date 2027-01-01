@@ -278,32 +278,18 @@ a{color:inherit}
 @keyframes pill-out{0%{transform:scale(1);opacity:1}10%{transform:scale(1);opacity:1}20%{transform:scale(1);opacity:1}30%{transform:scale(1);opacity:1}40%{transform:scale(1);opacity:1}50%{transform:scale(0.989);opacity:1}60%{transform:scale(0.924);opacity:1}70%{transform:scale(0.848);opacity:0.895}80%{transform:scale(0.761);opacity:0.602}90%{transform:scale(0.661);opacity:0.27}100%{transform:scale(0.55);opacity:0}}
 @keyframes beat{from{background-color:rgb(0 0 0/0)}to{background-color:rgb(0 0 1/0)}}
 
-/* перелистывание: лист из полос (turn.js) лежит над страницей, но под шапкой */
-:root{--leafc:30 30 30;--dim:.62;--fall:.5}
-@media (prefers-color-scheme:light){:root{--leafc:226 226 226;--dim:.14;--fall:.13}}
-.turn{position:fixed;inset:0;z-index:9;pointer-events:none}
-.turning .veil-top{z-index:9}
-.leaf{position:absolute;left:0;top:0;width:100%;height:100lvh;overflow:hidden;perspective:320vw;perspective-origin:50% 42%}
-.leaf-base{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
-.leaf-dim{position:absolute;inset:0;background:rgb(0 0 0/var(--dim));will-change:opacity}
-.leaf-cast{position:absolute;left:-1px;top:0;width:88px;height:100%;background:linear-gradient(90deg,rgb(0 0 0/var(--fall)),rgb(0 0 0/calc(var(--fall)*.38)) 32%,rgb(0 0 0/0));will-change:transform,opacity}
-.slat,.pane,.leaf-base{contain:strict}
-.slat{position:absolute;left:0;top:0;height:100%;overflow:hidden;background:var(--bg);transform-origin:0 0;will-change:transform}
-.pane{position:absolute;top:0;height:100%;background:var(--bg)}
-.frost,.more,.full-size{position:absolute;left:0;top:0;transform-origin:0 0}
-.more{width:100%;height:100%}
-.more{-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000)}
-.word{white-space:pre;color:transparent;text-shadow:0 0 var(--r) var(--ink)}
-.fading{opacity:calc(var(--k)*var(--f))}
-.blot{box-shadow:0 0 var(--r) var(--ink)}
-.tone{will-change:opacity}
-.frost{will-change:transform,opacity}
-.sheet-top{position:absolute;inset:0 0 auto;height:calc(var(--top) + 32px);background:linear-gradient(to top,rgb(var(--bgc)/0),rgb(var(--bgc)/.36) 14%,rgb(var(--bgc)/.78) 30%,rgb(var(--bgc)/.96) 44%,rgb(var(--bgc)) 56%)}
-.tone{position:absolute;inset:0;background:linear-gradient(90deg,rgb(var(--leafc)/calc(var(--a)*.94)),rgb(var(--leafc)/calc(var(--b)*.94)))}
-.rim{background:none;border-right:1px solid var(--line2)}
-/* снимок страницы: одна плоская картинка без своих слоёв и движений */
-.sheet{position:absolute;inset:0;width:100%;max-width:none;margin:0;padding:0;overflow:visible;contain:layout;display:block}
-.sheet,.sheet *,.sheet *::before,.sheet *::after{will-change:auto!important;animation:none!important;transition:none!important}
+/* смахивание: мягкая волна (wipe.js) проходит над страницей, но под шапкой */
+.wipes{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden;height:100lvh}
+.wipe{position:absolute;left:0;top:0;height:100%;display:flex;will-change:transform}
+.wipe b{flex:1;margin:0 -1px;background:var(--bg)}
+.wipe s{position:relative;width:var(--e);--to:to right}
+.wipe s:last-child{--to:to left}
+.wipe s::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--to),rgb(var(--bgc)/0),rgb(var(--bgc)/.06) 22%,rgb(var(--bgc)/.24) 42%,rgb(var(--bgc)/.56) 62%,rgb(var(--bgc)/.88) 78%,rgb(var(--bgc)) 94%)}
+.wipe i{position:absolute;inset:0}
+.wipe s[hidden]{display:block;visibility:hidden}
+.wipe i:nth-child(1){-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);-webkit-mask:linear-gradient(var(--to),transparent,#000 30%);mask:linear-gradient(var(--to),transparent,#000 30%)}
+.wipe i:nth-child(2){-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);-webkit-mask:linear-gradient(var(--to),transparent 20%,#000 52%);mask:linear-gradient(var(--to),transparent 20%,#000 52%)}
+.wipe i:nth-child(3){-webkit-backdrop-filter:blur(11px);backdrop-filter:blur(11px);-webkit-mask:linear-gradient(var(--to),transparent 40%,#000 76%);mask:linear-gradient(var(--to),transparent 40%,#000 76%)}
 
 @media not all and (min-width:900px) and (min-height:520px){
   .near>button,.near>.st,.near>.dot,.near>div,.near .w,.year.near{will-change:transform,opacity}

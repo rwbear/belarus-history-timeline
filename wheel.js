@@ -6,7 +6,7 @@
        open(i) выбранную тему нажали     pick(i) под указателем новая тема
        busy()  true — палец занят другим жестом, колесо не трогать
      w.go(i)  докрутить   w.set(i)  поставить сразу   w.enter()  появиться с поворотом
-     w.sheet()  неподвижная копия для перелистывания   w.at  номер под указателем
+     w.at  номер под указателем
    Устройство: зубчатый обод с выемкой у каждой темы, подпружиненный указатель, который в неё падает,
    и шестерни, сцепленные с внутренними зубьями. Тема удерживается так же, как в настоящей трещотке:
    у каждой выемки есть своя притягивающая сила, и разогнанное колесо перескакивает их, пока не замедлится.
@@ -90,7 +90,7 @@ function mount(host,o){
     for(let i=a;i<=b;i++){
       const w=rows[mod(i,N)],d=i-p,m=Math.abs(d),deg=d*PITCH;
       if(!w.on){w.on=true;w.e.hidden=false;}
-      w.e.style.transform=`rotate(${deg.toFixed(3)}deg)`;w.deg=deg;
+      w.e.style.transform=`rotate(${deg.toFixed(3)}deg)`;
       const near=1-soft(unit(m)),end=1-soft(unit((m-reach*.45)/(reach*.62))),lit=(.2+.38*end+.42*near)*soft(unit((reach+.9-m)/1.6)),haze=Math.max(soft(unit((m-far)/.7)),fast*(1-near*.35));
       const s=(lit*(1-haze)).toFixed(3),h=(lit*haze).toFixed(3),k=(near*near*(1-fast)).toFixed(3);
       if(w.o!==s){w.o=s;w.s.style.opacity=s;}if(w.h!==h){w.h=h;w.b.style.opacity=h;}
@@ -203,15 +203,8 @@ function mount(host,o){
     go,set:i=>go(i,true),
     stop(){halt();held=null;host.classList.remove('held');if(v||aim!==null||p!==now){aim=null;v=0;p=now;paint();}},
     /* появление: колесо докручивается до своей темы */
-    enter(d=1){if(calm.matches)return;const to=now;p=to-2.4*d;aim=to;v=0;stiff=8.5;paint();run();
+    enter(d=1){if(calm.matches)return;const to=now;p=to-3.2*d;aim=to;v=0;stiff=8;paint();run();
       host.animate([{opacity:0},{opacity:1}],{duration:420,easing:'ease-out'});},
-    /* копия для перелистывания; наклон записан отдельно, чтобы его можно было повторить */
-    sheet(){fit();
-      const c=host.cloneNode(false);c.removeAttribute('tabindex');c.removeAttribute('role');
-      for(const x of host.children){if(x!==list)c.append(x.cloneNode(true));else{const l=list.cloneNode(false);rows.forEach(w=>{if(w.on){const e=w.e.cloneNode(true);e.dataset.tilt=`${w.deg} ${cx} ${cy}`;l.append(e);}});c.append(l);}}
-      const tilt=(e,x,y)=>{e.dataset.tilt=`${parseFloat(e.style.transform.slice(7))} ${x} ${y}`;};
-      c.querySelectorAll('.wh-rim>svg,.wh-core>svg').forEach(e=>tilt(e,cx,cy));c.querySelectorAll('.wh-cogs>svg').forEach(e=>tilt(e,parseFloat(e.style.left),parseFloat(e.style.top)));
-      return c;}
   };
 }
 window.Wheel={mount};
