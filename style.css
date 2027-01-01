@@ -8,7 +8,8 @@
     --inv:#fafafa;--bgc:250 250 250;--hover:rgba(0,0,0,.06);color-scheme:light}
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);scrollbar-width:none}
+/* Safari подправляет прокрутку вслед за анимацией и уводит от даты */
+html{overflow-anchor:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg);scrollbar-width:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
 a,button,input{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 /* по горизонтали страницу листает жест, долгое нажатие открывает поиск, а не выделяет текст */
@@ -321,6 +322,7 @@ a{color:inherit}
   .top,.rail,.press~*{transition:opacity .3s}
   .seeking .top,.seeking .rail{opacity:0;pointer-events:none}
   .search-row i{left:36px}
+  #q{margin-left:36px}
   .hint{padding-left:36px}
   #results{margin:0 -16px;padding:8px 0 90px}
   #results li::before{content:none}

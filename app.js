@@ -487,7 +487,7 @@ function flip(change,to,{n=-1,was=-1,fly=0}={}){
   far=Math.abs(Dy[Math.max(0,n>=0?n:was)]);
   const a=Math.max(0,Math.min(firstAfter(p-60),fly?firstAfter(p-Math.max(0,fly)-60):o0)),b=Math.min(N-1,Math.max(lastBefore(p+H+60),fly?lastBefore(p+H-Math.min(0,fly)+60):o1));
   near(a,b);
-  const T=fly?Math.min(1900,900+Math.abs(fly)*.3):Math.min(880,460+far*.62),e=fly?LAND:run?CATCH:GLIDE,w=fly?T*.5:n>=0?Math.min(150,far*.25):0,T2=fly?620:n>=0?Math.max(520,T-w):480;
+  const T=fly?Math.min(1400,760+Math.abs(fly)*.25):Math.min(880,460+far*.62),e=fly?LAND:run?CATCH:GLIDE,w=fly?T*.5:n>=0?Math.min(150,far*.25):0,T2=fly?620:n>=0?Math.max(520,T-w):480;
   mv={t:now,T,T2,w,e,fly:Math.abs(fly),last:1,end:now+Math.max(T,w+T2)};
   for(let k=a;k<=b;k++){
     const d=Dy[k],g=Hy[k],n=P[k]-p,t=n+d+g,z=E[k]-P[k];
@@ -515,7 +515,7 @@ function shed(p){
 const mineUrl=()=>/^(#\/?(e\/.*)?)?$/.test(location.hash);
 function open(i,instant,fly=0){
   const n=nodes[i];if(!n)return;
-  if(sk)endSearch();
+  undue();if(sk)endSearch();
   const slow=!wide.matches&&!instant&&!calm.matches;if(slow){stop();chase.on=false;if(dirty||wideNow)measure();}
   if(cur){cur.el.classList.remove('sel');cur.el.firstElementChild.setAttribute('aria-expanded','false');}
   const old=panel,was=cur?cur.k:-1;if(old&&!slow)old.remove();panel=null;
@@ -545,11 +545,21 @@ const placeOf=n=>{if(dirty||wideNow!==wide.matches)measure();return wideNow?n.x-
 /* телефон: весь путь не проматывается. Лента влетает с той стороны, где лежит дата,
    и тормозит на ней: чем дальше дата, тем длиннее и дольше пролёт */
 const flyBy=by=>Math.sign(by||1)*innerHeight*Math.min(3.6,1+.5*Math.log2(1+Math.abs(by)/innerHeight));
+/* телефон: сначала только пролёт, и лишь когда лента встала, дата раскрывается.
+   Тронули ленту и увели её или выбрали другое — раскрытие отменяется */
+let due=null;
+function undue(){if(!due)return;clearTimeout(due.t);if(due.n!==cur)due.n.el.classList.remove('sel');due=null;}
+function arrive(n){
+  undue();stop();chase.on=false;if(dirty||wideNow)measure();
+  const by=flyBy(placeOf(n)-pos());n.el.classList.add('sel');
+  flip(()=>0,()=>Math.max(0,Math.min(maxPos(),placeOf(n))),{fly:by});
+  const at=pos();due={n,t:setTimeout(()=>{const ok=here()&&!sk&&!cur&&Math.abs(pos()-at)<90;undue();if(ok)open(n.i);},mv.T+20)};
+}
 function go(n){
   if(cur&&cur!==n)close();
   const to=placeOf(n),by=to-pos(),far=Math.abs(by)>(wideNow?len:innerHeight)*.8;
   if(!far||calm.matches){open(n.i);return;}
-  if(!wideNow){open(n.i,false,flyBy(by));return;}
+  if(!wideNow){arrive(n);return;}
   travel(to,{done:ok=>{if(ok&&here())open(n.i);}});
 }
 function close(){
@@ -655,7 +665,7 @@ const vv=window.visualViewport;
 const fit=()=>{if(!vv||box.hidden)return;box.style.setProperty('--vh',vv.height+'px');box.style.top=vv.offsetTop+'px';};
 vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
 function openSearch(text='',ret=''){
-  if(sk)return;
+  if(sk)return;undue();
   /* на компьютере поиск живёт в самой ленте */
   if(wide.matches&&document.body.dataset.view!=='line'){const h=location.hash;after=()=>openSearch(text,h);location.hash='#/';return;}
   if(cur&&document.body.dataset.view==='line')close();
@@ -690,7 +700,7 @@ function pick(k){
     if(calm.matches){open(n.i,true);return;}
     if(dirty)measure();
     fold(false,{all:false,ms:1});hold=0;mute=n.k;hush=1;hushMs=240;
-    open(n.i,false,flyBy(placeOf(n)-pos()));
+    arrive(n);
     const T=mv.T,by=P[n.k]-pos()-(top-14);mv.c={y:top-14,by,T:Math.min(900,T*.7)};
     c.animate([{translate:'0 0'},{translate:`0 ${by}px`}],{duration:mv.c.T,easing:GLIDE.css,fill:'forwards'});
     /* год в подписи больше не нужен: он уже есть на ленте */
@@ -772,7 +782,7 @@ addEventListener('keydown',e=>{
 });
 
 const relayout=()=>{if(cur&&wide.matches&&document.body.dataset.view==='line'){measure();open(cur.i,true);}queue();};
-wide.addEventListener('change',()=>{railLabels();near(0,-1);plain();items.forEach(e=>e.classList.remove('in'));isIn.fill(0);hold=holdT=hush=hushT=0;mv=null;flips.forEach(a=>a.cancel());flips=[];calmDown();const i=cur?.i;close();measure();plain();if(document.body.dataset.view==='line'){
+wide.addEventListener('change',()=>{undue();railLabels();near(0,-1);plain();items.forEach(e=>e.classList.remove('in'));isIn.fill(0);hold=holdT=hush=hushT=0;mv=null;flips.forEach(a=>a.cancel());flips=[];calmDown();const i=cur?.i;close();measure();plain();if(document.body.dataset.view==='line'){
   if(i!=null)open(i,true);
   /* поворот планшета меняет раскладку, но не место в ленте */
   else if(seenI>=0){measure();setPos(P[nodes[seenI].k]-(wideNow?len:innerHeight)*.35+1);}
@@ -796,7 +806,7 @@ A.line={
   /* размеры ленты, пока она скрыта: первый переход к ней не ждёт раскладки */
   ready(){if(wide.matches)return;measure();ready=true;if(document.body.dataset.view!=='line'){docH=P[N-1]+items[N-1].offsetHeight+112;maxP=Math.max(0,docH-VH);shores();dirty=true;}},
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
-  leave(){stop();chase.on=false;this.saved=pos();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
+  leave(){undue();stop();chase.on=false;this.saved=pos();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
   back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}
 };
 })();
