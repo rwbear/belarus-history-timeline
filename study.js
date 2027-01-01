@@ -6,12 +6,22 @@ const dates=n=>`${n} ${plural(n,'дата','даты','дат')}`;
 const CHEV='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
 const parts=d=>d.split('/')[0].split('-').map(Number);
 
-/* ---------- список вопросов ---------- */
-let listY=0;
-function renderList(){
-  if(vq.firstChild)return;
-  vq.innerHTML=`<div class="page-in">${GROUPS.map(([name,a,b])=>`<section><h2>${name}</h2><ul class="qlist">${
-    questions.slice(a-1,b).map((t,i)=>{const q=a+i,c=A.group(A.ofQ(q)).length;return `<li><a href="#/q/${q}"><b>${q}</b><span>${esc(t)}<small>${dates(c)}</small></span></a></li>`;}).join('')}</ul></section>`).join('')}</div>`;
+/* ---------- вопросы на колесе ---------- */
+let wheel=null,named=0;
+const groupOf=q=>GROUPS.find(([,a,b])=>q>=a&&q<=b)[0];
+function renderWheel(){
+  if(wheel)return;
+  const host=document.createElement('div');vq.append(host);
+  wheel=Wheel.mount(host,{
+    label:'Вопросы',start:store.get('q',1)-1,top:()=>wide.matches?0:60,
+    items:questions.map((t,i)=>({title:/ гг?\.$/.test(t)?t:t.replace(/\.$/,''),note:`Открыть · ${dates(A.group(A.ofQ(i+1)).length)}`})),
+    groups:GROUPS.map(([name,a,b])=>({name,from:a-1,to:b-1})),
+    busy:()=>!!sw?.on||A.held,grab:()=>{sw=null;},
+    open:i=>{location.hash='#/q/'+(i+1);},
+    rest:i=>store.set('q',i+1),
+    /* подпись под названием показывает раздел, но не мелькает на ходу */
+    pick:i=>{clearTimeout(named);named=setTimeout(()=>{if(view==='q'&&dest==='q'){const g=groupOf(wheel.at+1);if($('now').textContent!==g)A.caption(NAMES.q,g,1);}},90);}
+  });
 }
 
 /* ---------- ответ и даты вопроса ---------- */
@@ -159,10 +169,12 @@ function sync(quiet){
   vt.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===cfg.mode));
   vt.querySelectorAll('[data-scope]').forEach(b=>b.setAttribute('aria-pressed',cfg.sel.includes(b.dataset.scope)));
   vt.querySelectorAll('[data-grp]').forEach(b=>b.setAttribute('aria-pressed',grp(b).every(t=>cfg.sel.includes(t))));
+  const on=!exact()&&N>1,rng=$('rng');
+  /* раскрыть раньше любого измерения: иначе на готовой странице блок раскрывался бы заново */
+  $('amt').classList.toggle('open',on);
   glider(vt.querySelector('.seg'));
   const put=quiet?(el,t)=>{el.textContent=t;}:say;put($('scope'),scopeName(cfg.sel));
   /* одна тема — всегда все её даты, ползунок не нужен */
-  const on=!exact()&&N>1,rng=$('rng');$('amt').classList.toggle('open',on);
   if(on){const st=stepOf(N);rng.max=Math.ceil(N/st);rng.value=Math.max(1,Math.min(N,cfg.n)===N?rng.max:Math.round(cfg.n/st));}
   amt(quiet);
 }
@@ -299,15 +311,16 @@ let view='line',booted=false;
 let dest='line';
 function nav(v,h,still){
   const was=dest;dest=A.dest=v;
-  const now=v==='line'?A.line.caption(h[0]==='e'?h[1]:null):v==='a'?`${+h[1]} из 54`:v==='q'?'54 вопроса':'Проверка дат';
-  A.caption(NAMES[v],now,still?0:way||turned||Math.sign(ORDER[v]-ORDER[was])||(v==='a'&&was==='a'?Math.sign(h[1]-curQ):v==='q'?-1:1)||1);
+  const now=v==='line'?A.line.caption(h[0]==='e'?h[1]:null):v==='a'?`${+h[1]} из 54`:v==='q'?groupOf(wheel?wheel.at+1:store.get('q',1)):'Проверка дат';
+  A.caption(NAMES[v],now,still?0:way||(turned?turned.fwd?1:-1:0)||Math.sign(ORDER[v]-ORDER[was])||(v==='a'&&was==='a'?Math.sign(h[1]-curQ):v==='q'?-1:1)||1);
   brand.setAttribute('aria-label',`Внешняя политика Беларуси. Раздел: ${NAMES[v]}. Открыть следующий`);
 }
+const ready={},idle=window.requestIdleCallback||(f=>setTimeout(f,700));let idling=0;
 function show(v){
   if(v===view)return;
   if(view==='line')A.line.leave();
-  if(view==='q')listY=scrollY;
-  view=v;document.body.dataset.view=v;
+  if(view==='q')wheel.stop();
+  delete ready[view];view=v;document.body.dataset.view=v;prepare();
   $('v-line').hidden=v!=='line';vq.hidden=v!=='q';va.hidden=v!=='a';vt.hidden=v!=='test';
   if(v==='line')A.line.back();
 }
@@ -315,7 +328,7 @@ function apply(h){
   if(h[0]==='q'&&+h[1]>=1&&+h[1]<=54){
     show('a');renderAnswer(+h[1]);scrollTo(0,0);
     const n=h[2]&&aNodes.find(n=>n.events.some(e=>e.id===h[2]));if(n)select([n.i],'link');
-  }else if(h[0]==='q'){renderList();show('q');scrollTo(0,listY);}
+  }else if(h[0]==='q'){const from=view==='a'?curQ:0;renderWheel();show('q');wheel.fit();if(from)wheel.set(from-1);scrollTo(0,0);}
   else if(h[0]==='test'){
     show('test');scrollTo(0,0);
     if(h[1]){cfg.sel=[h[1]];setup(false);try{history.replaceState(null,'','#/test');}catch{}}
@@ -325,9 +338,10 @@ function apply(h){
 }
 /* страница собирается от верхнего края к нижнему; движется только то, что видно */
 function arrive(to,x,y){
-  const root={q:vq,a:va,test:vt}[to];if(!root)return;
+  if(to==='q'){wheel.enter(y<0||x<0?-1:1);return;}
+  const root={a:va,test:vt}[to];if(!root)return;
   const h=innerHeight,w=innerWidth;
-  const els=[...root.querySelectorAll(to==='q'?'h2,.qlist li':to==='a'?'.back,.ans>.s-era,.ans-title,.full h3,.full p,.full li':'.test>*')];
+  const els=[...root.querySelectorAll(to==='a'?'.back,.ans>.s-era,.ans-title,.full h3,.full p,.full li':'.test>*')];
   const seen=els.filter(e=>!e.closest('.fold')).map(e=>[e,e.getBoundingClientRect()]).filter(([,r])=>r.height&&r.bottom>0&&r.top<h);
   const strip=to==='a'&&va.querySelector('.strip'),lis=strip?[...strip.querySelectorAll('li')].map(e=>[e,e.getBoundingClientRect().left]).filter(([,l])=>l>-170&&l<w):[];
   for(const [e,r] of seen)
@@ -345,17 +359,19 @@ function arrive(to,x,y){
 let swiped=false;
 addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
 /* пока старая страница уходит, новые нажатия только меняют цель: уход не начинается заново */
-const cover=$('curtain');let turned=0,way=0,going=null,timer=0,anim=null;
+const cover=$('curtain');let turned=null,way=0,going=null,timer=0,anim=null;
 const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim=null;};
-function lift(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
+function unveil(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
 const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
 function route(){
   const h=location.hash.slice(2).split('/'),to=place(h),same=to===view&&to!=='a',first=!booted,still=first||calm.matches||swiped;
   if(first&&to==='line'&&h[0]!=='e')A.line.boot();
   booted=true;swiped=false;nav(to,h,still);
   if(still||same){
-    if(going){if(same&&view==='line')A.line.stay();lift();}
+    if(going){if(same&&view==='line')A.line.stay();unveil();}
     apply(h);way=0;
+    /* адрес успел вернуться, пока лист летел: перелистывать уже нечего */
+    if(turned){const l=turned;turned=null;drop(l);}
     if(to==='line'){if(!A.line.live)A.line.enter(!first);}else if(first&&!calm.matches)arrive(to,0,1);
     return;
   }
@@ -365,10 +381,11 @@ function route(){
     if(to==='a'&&was==='a'){x=+h[1]>q?1:-1;y=0;}
     else if(ORDER[to]!==ORDER[was]){x=ORDER[to]>ORDER[was]?1:-1;y=0;}
     else if(to==='q')y=-1;
-    /* перелистнули пальцем: новая страница входит с той стороны, куда вёл жест */
-    if(turned){x=turned*3;y=0;turned=0;}else if(way){x=way;y=0;}
+    if(way){x=way;y=0;}
     way=0;
-    apply(h);uncover();unhook?.();
+    apply(h);uncover();
+    /* перелистнули пальцем: страницу уже видно под листом, она просто становится настоящей */
+    if(turned){const l=turned;turned=null;if(to==='line')A.line.enter(true);if(l.fwd)l.bare();if(l.ready)settle(l);return;}
     if(to==='line')A.line.enter();else arrive(to,x,y);
   };
   if(turned)go();
@@ -384,69 +401,101 @@ brand.addEventListener('click',()=>step(1));
 /* компьютер: двойной щелчок по свободному месту справа — следующий раздел, слева — предыдущий */
 const onText=(el,x,y)=>[...el.childNodes].some(n=>{if(n.nodeType!==3||!n.data.trim())return false;
   const r=document.createRange();r.selectNodeContents(n);return [...r.getClientRects()].some(b=>x>b.left-6&&x<b.right+6&&y>b.top-4&&y<b.bottom+4);});
-const spare=e=>wide.matches&&e.button===0&&!e.target.closest('a,button,input,textarea,label,.panel,.rail,.search,.strip li')&&!onText(e.target,e.clientX,e.clientY);
+const spare=e=>wide.matches&&e.button===0&&!e.target.closest('a,button,.wh-row,input,textarea,label,.panel,.rail,.search,.strip li')&&!onText(e.target,e.clientX,e.clientY);
 let sought=0;
 addEventListener('pointerdown',e=>{if(document.body.classList.contains('seeking'))sought=e.timeStamp;},{capture:true,passive:true});
 addEventListener('mousedown',e=>{if(e.detail>1&&spare(e))e.preventDefault();});
 addEventListener('dblclick',e=>{if(spare(e)&&e.timeStamp-sought>700)step(e.clientX<innerWidth/2?-1:1);});
 /* ---------- перелистывание на телефоне ----------
-   влево — следующий раздел, вправо — предыдущий, по кругу. Части страницы идут за пальцем волной:
-   ближние к пальцу впереди, дальние чуть отстают */
-const turnEl=$('turn');
-let sw=null,unhook=null,swR=0;
-const partsOf=v=>v==='line'?A.line.pieces():[...{q:vq,a:va,test:vt}[v].querySelectorAll(v==='q'?'h2,.qlist li':v==='a'?'.back,.ans>.s-era,.ans-title,.full h3,.full p,.full li,.short p,.short li,.strip':'.test>*')];
-const need2=()=>innerWidth*.3;
-function drawTurn(){
-  swR=0;if(!sw||!sw.on)return;const {dx,els,fy}=sw,W=innerWidth,t=Math.min(1,Math.abs(dx)/need2()),ok=t>=1;
-  for(const [e,y] of els){e.style.translate=`${dx*(1-.3*Math.min(1,Math.abs(y-fy)/innerHeight))}px 0`;e.style.opacity=1-.82*t;}
-  const to=dx<0?NEXT[view]:PREV[view],name=NAMES[place(to.slice(2).split('/'))];
-  if(turnEl.textContent!==name)turnEl.textContent=name;
-  turnEl.style.opacity=t*(ok?1:.6);turnEl.style.transform=`translate(-50%,-50%) translateX(${-Math.sign(dx)*(1-t)*W*.4}px) scale(${ok?1:.94})`;
-  if(ok!==sw.ok){sw.ok=ok;turnEl.classList.toggle('ok',ok);if(ok)navigator.vibrate?.(6);}
+   влево — следующий раздел, вправо — предыдущий, по кругу. Страница переворачивается вместе с пальцем:
+   вперёд — поднимается нынешняя, а под ней уже лежит следующая; назад — предыдущая ложится поверх */
+const turnBox=$('turn');
+let sw=null;const leaves=[];
+/* снимок раздела, которого сейчас нет на экране: он раскладывается невидимо и сразу убирается */
+function preview(v){
+  if(v==='line')return A.line.sheet();
+  if(v==='q'){renderWheel();return wheelSheet();}
+  const key=[innerWidth,innerHeight].join();if(ready[v]?.key===key)return ready[v].s.cloneNode(true);
+  const el=vt;if(!run&&!vt.firstChild)setup(false);
+  el.hidden=false;el.style.cssText='position:fixed;left:0;right:0;top:0;visibility:hidden';
+  const seg=vt.querySelector('.seg');if(seg)glider(seg);
+  const s=capped(Turn.freeze(el));el.hidden=true;el.style.cssText='';ready[v]={key,s};return s.cloneNode(true);
 }
-const clean=els=>els.forEach(([e])=>{e.style.translate='';e.style.opacity='';e.classList.remove('led');if(view==='line')A.line.fresh();});
-function release(commit){
-  const s=sw;sw=null;cancelAnimationFrame(swR);swR=0;if(!s?.on)return;
-  const W=innerWidth,d=Math.sign(s.dx);turnEl.classList.remove('ok');
-  const fade=turnEl.animate([{opacity:getComputedStyle(turnEl).opacity},{opacity:0}],{duration:commit?260:200,easing:'ease-out'});turnEl.style.opacity=0;void fade;
-  if(!commit||calm.matches){
-    if(!calm.matches)s.els.forEach(([e])=>e.animate([{translate:e.style.translate,opacity:e.style.opacity},{translate:'0 0',opacity:1}],{duration:460,easing:A.EASE}));
-    clean(s.els);if(!commit)return;
+/* соседние разделы раскладываются заранее, в свободную минуту: свайп начинается без заминки */
+function prepare(){if(wide.matches||idling)return;idling=1;setTimeout(()=>idle(()=>{idling=0;if(leaves.length||sw||going)return prepare();if(view!=='line')A.line.ready();if(view!=='q')renderWheel();if(view!=='test')preview('test');}),500);}
+const wheelSheet=()=>{const s=Turn.sheet(vq);s.append(wheel.sheet());return s;};
+const current=()=>view==='line'?A.line.sheet():view==='q'?wheelSheet():capped(Turn.freeze({a:va,test:vt}[view]));
+/* под шапкой страница растворяется и на снимке */
+function capped(s){const d=document.createElement('div');d.className='sheet-top';s.append(d);return s;}
+function drop(l){l.remove();const i=leaves.indexOf(l);if(i>=0)leaves.splice(i,1);document.body.classList.toggle('turning',!!leaves.length);}
+/* лист, который ещё летит: в ту же сторону — пусть летит дальше, в обратную — палец перехватывает его на ходу */
+function lift(d){
+  const fwd=d<0,last=leaves[leaves.length-1];let from=null;
+  if(last){
+    if(last.done&&last.fwd===fwd){if(leaves.length>2)drop(leaves[0]);}
+    else{if(last.done||last.fwd===fwd)from=last.t;leaves.slice().forEach(drop);}
   }
-  const hash=s.dx<0?NEXT[view]:PREV[view],goNow=()=>{turned=s.dx<0?1:-1;location.hash=hash;};
-  if(calm.matches){location.hash=hash;return;}
-  const flights=s.els.map(([e])=>e.animate([{translate:e.style.translate,opacity:e.style.opacity},{translate:`${d*W*.75}px 0`,opacity:0}],{duration:170,easing:'cubic-bezier(.3,.2,.7,1)',fill:'forwards'}));
-  unhook=()=>{unhook=null;flights.forEach(f=>f.cancel());clean(s.els);};
-  setTimeout(goNow,165);
+  const to=(fwd?NEXT:PREV)[view],v=place(to.slice(2).split('/'));
+  const l=Turn.leaf({host:turnBox,page:fwd?current():preview(v),t:fwd?from??0:from??1,below:fwd&&leaves.length?leaves[0].box:null});
+  l.fwd=fwd;l.to=to;l.from=from;l.done=false;if(fwd)leaves.unshift(l);else leaves.push(l);
+  /* нижняя страница появляется кадром позже: в первом кадре лист ещё лежит и закрывает её целиком */
+  if(fwd){l.fill=()=>{l.fill=null;l.under(preview(v));};requestAnimationFrame(()=>requestAnimationFrame(()=>l.fill?.()));}
+  document.body.classList.add('turning');return l;
 }
+/* точка листа остаётся под пальцем; у самого корешка рычаг мал, поэтому там берётся точка подальше */
+function reachT(s,dx){
+  const W=innerWidth,l=s.leaf,f=l.from;let m;
+  if(l.fwd){const p=Math.max(s.x0,W*.62);m=dx>=0?0:l.at(p,p+dx);return f===null?m:f+(1-f)*m;}
+  m=dx<=0?1:l.at(W,dx/Math.max(W*.72,W-s.x0)*W);return f===null?m:f*m;
+}
+let swR=0;
+function drawTurn(){swR=0;if(sw?.leaf)sw.leaf.set(reachT(sw,sw.dx));}
+const far=()=>innerWidth*.3;
+function release(commit,v=0){
+  const s=sw,l=s?.leaf;sw=null;cancelAnimationFrame(swR);swR=0;if(!s?.on)return;
+  if(!l){if(commit)location.hash=(s.dx<0?NEXT:PREV)[view];return;}
+  l.set(reachT(s,s.dx));
+  const u=(reachT(s,s.dx+v*8)-reachT(s,s.dx))/8,away=l.fwd===commit;
+  l.done=commit;l.fill?.();
+  if(commit){
+    /* назад: прежняя страница остаётся под ложащимся листом снимком, настоящая под ними уже новая */
+    if(!l.fwd)l.under(current());
+    navigator.vibrate?.(6);turned=l;
+  }
+  l.fly(away?1:0,u).then(ok=>{if(ok)settle(l);});
+  if(commit)location.hash=l.to;
+}
+/* лист долетел раньше, чем появилась настоящая страница, — он её дождётся */
+function settle(l){if(turned===l){l.ready=true;return;}drop(l);}
 addEventListener('touchstart',e=>{
   if(sw?.on){release(false);return;}sw=null;
   const t=e.touches[0];
   /* края экрана принадлежат системному жесту «назад» */
-  if(wide.matches||e.touches.length!==1||going||unhook||!$('search').hidden||t.clientX<22||t.clientX>innerWidth-22||e.target.closest('.rail,.strip,input'))return;
-  sw={x:t.clientX,y:t.clientY,fy:t.clientY,dx:0,on:false,ok:false,els:[],trail:[]};
+  if(wide.matches||e.touches.length!==1||going||turned||!$('search').hidden||t.clientX<22||t.clientX>innerWidth-22||e.target.closest('.rail,.strip,input'))return;
+  sw={x:t.clientX,y:t.clientY,x0:t.clientX,dx:0,on:false,leaf:null,trail:[]};
 },{passive:true});
-addEventListener('touchmove',e=>{
-  if(!sw)return;if(A.held||e.touches.length>1){if(sw.on)release(false);sw=null;return;}
+function swMove(e){
+  if(!sw)return;if(A.held||wheel?.held||e.touches.length>1){if(sw.on)release(false);sw=null;return;}
   const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
   if(!sw.on){
     if(Math.abs(dy)>10&&Math.abs(dy)*1.6>Math.abs(dx)){sw=null;return;}
-    if(Math.abs(dx)<16||Math.abs(dx)<Math.abs(dy)*2)return;
-    sw.on=true;sw.x+=Math.sign(dx)*16;
-    sw.els=partsOf(view).filter(x=>!x.closest('.fold')).map(x=>[x,x.getBoundingClientRect()]).filter(([,r])=>r.height&&r.bottom>0&&r.top<innerHeight).map(([x,r])=>[x,r.top+r.height/2]);
-    sw.els.forEach(([x])=>x.classList.add('led'));
+    if(Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy)*2)return;
+    sw.on=true;sw.x+=Math.sign(dx)*12;
+    if(!calm.matches)sw.leaf=lift(Math.sign(dx));
   }
-  sw.dx=t.clientX-sw.x;sw.trail.push([e.timeStamp,t.clientX]);if(sw.trail.length>6)sw.trail.shift();
+  sw.dx=t.clientX-sw.x;sw.trail.push([e.timeStamp,t.clientX]);if(sw.trail.length>5)sw.trail.shift();
   if(!swR)swR=requestAnimationFrame(drawTurn);
-},{passive:true});
-addEventListener('touchend',e=>{
+}
+function swEnd(e){
   if(!sw?.on){sw=null;return;}
-  const a=sw.trail[0],b=sw.trail[sw.trail.length-1],v=b&&a&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0]):0,far=Math.abs(sw.dx);
+  /* палец постоял — скорость прошлого движения уже не считается */
+  const a=sw.trail[0],b=sw.trail[sw.trail.length-1],v=b&&a&&b[0]>a[0]&&e.timeStamp-b[0]<70?(b[1]-a[1])/(b[0]-a[0]):0,d=sw.leaf?(sw.leaf.fwd?-1:1):Math.sign(sw.dx),path=sw.dx*d;
   /* случайный взмах не считается: нужен либо путь в треть экрана, либо уверенный быстрый жест в ту же сторону */
-  const back=v*sw.dx<0&&Math.abs(v)>.15;
-  release(!back&&(far>=need2()||(far>56&&Math.abs(v)>.55)));
-},{passive:true});
-addEventListener('touchcancel',()=>{if(sw?.on)release(false);sw=null;},{passive:true});
+  const back=v*d<0&&Math.abs(v)>.15;
+  release(!back&&(path>=far()||(path>40&&v*d>.45)),v);
+}
+function swCancel(){if(sw?.on)release(false);sw=null;}
+addEventListener('touchmove',swMove,{passive:true});addEventListener('touchend',swEnd,{passive:true});addEventListener('touchcancel',swCancel,{passive:true});
 
 const refit=()=>{const s=vt.querySelector('.seg');if(s)glider(s);};
 addEventListener('resize',refit);document.fonts?.ready.then(refit);

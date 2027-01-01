@@ -9,13 +9,13 @@ for(const n of nodes){
   if(n.period!==lastP){
     if(lastP)x+=120;
     const c=count(n.period);periodX[n.period-1]=x;
-    html+=`<li class="period" style="--x:${x}px" data-x="${x}" id="p${n.period}"><div><small>Этап ${n.period} из 7</small><h2>${esc(periods[n.period-1])}</h2><p>${RANGE[n.period-1]}, ${c} ${plural(c,'событие','события','событий')}</p></div></li>`;
+    html+=`<li class="period" style="--x:${x}px" data-x="${x}" id="p${n.period}"><div><div class="w"><small>Этап ${n.period} из 7</small><h2>${esc(periods[n.period-1])}</h2><p>${RANGE[n.period-1]}, ${c} ${plural(c,'событие','события','событий')}</p></div></div></li>`;
     x+=330;lastP=n.period;lastY=null;
   }
-  if(n.year!==lastY){if(lastY!==null)x+=64;html+=`<li class="year" style="--x:${x-44}px" data-x="${x-44}" aria-label="${n.year} год">${n.year}</li>`;lastY=n.year;}
+  if(n.year!==lastY){if(lastY!==null)x+=64;html+=`<li class="year" style="--x:${x-44}px" data-x="${x-44}" aria-label="${n.year} год"><span class="w">${n.year}</span></li>`;lastY=n.year;}
   const c=n.events.length;
   const more=c>1?`<span class="m">ещё ${c-1} ${plural(c-1,'событие','события','событий')}</span>`:'';
-  html+=`<li class="node ${side?'down':'up'}" style="--x:${x}px" data-x="${x}" data-i="${n.i}" data-d="${label(n.date)}"><button type="button" aria-expanded="false"><span class="d">${label(n.date)}</span><span class="x">${esc(n.events[0].text)}</span>${more}</button><i class="st" aria-hidden="true"></i><span class="dot" aria-hidden="true"></span></li>`;
+  html+=`<li class="node ${side?'down':'up'}" style="--x:${x}px" data-x="${x}" data-i="${n.i}" data-d="${label(n.date)}"><button type="button" aria-expanded="false"><span class="w"><span class="d">${label(n.date)}</span><span class="x">${esc(n.events[0].text)}</span>${more}</span></button><i class="st" aria-hidden="true"></i><span class="dot" aria-hidden="true"></span></li>`;
   n.x=x;side^=1;x+=118;
 }
 track.innerHTML=html;
@@ -93,9 +93,10 @@ const topH=()=>document.querySelector('.top').offsetHeight;
 /* ---------- этапы как шестерня ----------
    щелчок по чужому этапу — к его началу, по своему — в указанное место;
    долгое нажатие и протяжка ведут точно за указателем, на границе этапа есть усилие */
-let atNow=0,frac=0,scrub=null,maxP=0;
-const S=i=>i<=0?(wideNow?len:innerHeight)*.35:i>=periods.length?maxP+(wideNow?len:innerHeight)*.35:P[periodK[i]];
-const spot=(i,f)=>S(i)+f*(S(i+1)-S(i))-(wideNow?len:innerHeight)*.35;
+/* высота окна без учёта панелей Safari: они то прячутся, то выезжают, а лента от этого прыгать не должна */
+let atNow=0,frac=0,scrub=null,maxP=0,docH=0,VH=innerHeight;
+const S=i=>i<=0?(wideNow?len:VH)*.35:i>=periods.length?maxP+(wideNow?len:VH)*.35:P[periodK[i]];
+const spot=(i,f)=>S(i)+f*(S(i+1)-S(i))-(wideNow?len:VH)*.35;
 const HOLD=wide.matches?22:26,REACH=150;
 const segOf=x=>{let i=railB.findIndex(b=>x<b.getBoundingClientRect().right+1.5);return i<0?railB.length-1:i;};
 const inSeg=(i,x)=>{const b=railB[i].firstChild.getBoundingClientRect();return (x-b.left)/b.width;};
@@ -166,16 +167,16 @@ const kind=items.map(e=>e.classList[0]);
 items.forEach((el,k)=>{if(el.dataset.i)nodes[+el.dataset.i].k=k;});
 const yearK=years.map(e=>items.indexOf(e)),periodK=periodEls.map(e=>items.indexOf(e));
 const first=periods.map((_,i)=>nodes.findIndex(n=>n.period===i+1)),size=periods.map((_,i)=>nodes.filter(n=>n.period===i+1).length);
-let live=false,dirty=true,lastP2=0,lastT=0,gap=0,wideNow=true,len=0,head=0,dT=0;
+let live=false,ready=false,dirty=true,lastP2=0,lastT=0,gap=0,wideNow=true,len=0,head=0,dT=0;
 function measure(){
-  dirty=false;wideNow=wide.matches;head=topH();maxP=maxPos();
+  dirty=false;ready=true;wideNow=wide.matches;head=topH();VH=axis.offsetHeight||VH;docH=document.documentElement.scrollHeight;maxP=wideNow?maxPos():docH-VH;
   if(wideNow){len=stage.clientWidth;items.forEach((el,k)=>{P[k]=+el.dataset.x;E[k]=P[k]+KEEP[kind[k]];});}
-  else{const base=track.getBoundingClientRect().top+scrollY;items.forEach((el,k)=>{P[k]=base+el.offsetTop;E[k]=P[k]+el.offsetHeight;});}
+  else{const base=track.getBoundingClientRect().top+scrollY;items.forEach((el,k)=>{P[k]=base+el.offsetTop;E[k]=P[k]+el.offsetHeight;});shores();}
 }
 const off=k=>wideNow&&cur&&k>cur.k?gap:0;
 const firstAfter=v=>{let a=0,b=N;while(a<b){const m=(a+b)>>1;if(E[m]+off(m)>v)b=m;else a=m+1;}return a;};
 const lastBefore=v=>{let a=-1,b=N-1;while(a<b){const m=(a+b+1)>>1;if(P[m]+off(m)<v)a=m;else b=m-1;}return a;};
-const edges=p=>wideNow?[p+24,p+len-130]:[p+head+44,p+innerHeight-100];
+const edges=p=>wideNow?[p+24,p+len-130]:[p+head+44,p+VH-100];
 /* свёрнутое состояние есть только у дат рядом с экраном: остальные браузеру ничего не стоят.
    При раскрытой дате сдвигаются тоже только они */
 let n0=0,n1=-1;
@@ -187,11 +188,11 @@ function set(k,on){
 }
 function near(a,b){
   if(!wideNow)nearPhone(a,b);
-  for(let k=n0;k<=n1;k++)if((k<a||k>b)&&isNear[k]){isNear[k]=0;if(wideNow)set(k,0);items[k].classList.remove('near','slide');items[k].style.translate='';}
+  for(let k=n0;k<=n1;k++)if((k<a||k>b)&&isNear[k]){isNear[k]=0;if(wideNow)set(k,0);else held[k]=0;items[k].classList.remove('near','slide','glued');items[k].style.translate='';}
   for(let k=a;k<=b;k++)if(!isNear[k]){isNear[k]=1;if(wideNow&&ring<1&&kind[k]==='year')set(k,1);items[k].classList.add('near');if(gap)shift(k);}
   n0=a;n1=b;
 }
-const around=(p,a,b)=>{const m=wideNow?len*1.5:innerHeight*.75;
+const around=(p,a,b)=>{const m=wideNow?len*1.5:VH*.75;
   /* окно двигается рывками, а не на каждом кадре */
   if(n1<0||n0>a||n1<b||(n0>0&&E[n0]+off(n0)>p-m*.5)||(n1<N-1&&P[n1]+off(n1)<p+m*1.1)||n1-n0>(b-a+8)*7)near(Math.min(a,firstAfter(p-m)),Math.max(b,lastBefore(p+m*1.67)));};
 function put(a,b){if(!wideNow)return;for(let k=n0;k<=n1;k++)set(k,k>=a&&k<=b||items[k]===cur?.el?1:0);}
@@ -250,39 +251,89 @@ function grow(p){
   if(pace>.05)queue();
 }
 /* ---------- телефон: лента под пальцем ----------
-   Здесь нет запусков и таймеров: вид каждой даты в любой миг — это её место на экране и скорость.
-   edge  — у краёв экрана дата вырастает из линии и уходит в неё ровно вслед за пальцем;
-   o     — насколько её раскрывает скорость: разгон складывает от краёв к середине,
-           торможение раскрывает от середины к краям. Плавный взмах даёт плавное раскрытие;
-   hold  — та же складка по команде: долгое нажатие, поиск, смена раздела;
-   hush  — вместе с датами уходят годы и точки, остаётся одна линия.
-   Движение идёт поперёк прокрутки, поэтому Safari не показывает отставания на кадр */
-const O=new Float32Array(N),Y=new Float32Array(N),G=new Float32Array(N).fill(-1),V=new Float32Array(N).fill(-1);
+   Вид даты складывается из двух независимых движений, и у каждого свой элемент:
+   край  — у краёв экрана дата вырастает из линии и уходит в неё. Это делает сама прокрутка
+           (view-timeline в style.css, класс .glued): браузер двигает даты вместе со страницей, без кода,
+           поэтому медленная прокрутка идёт с полной частотой экрана. Где этого нет, край считает tide;
+   складка — насколько дату раскрывает скорость: разгон складывает от краёв к середине, торможение
+           раскрывает от середины к краям. Её считает tide, и при спокойной прокрутке ему нечего менять.
+   hold — та же складка по команде: долгое нажатие, поиск, смена раздела;
+   hush — вместе с датами уходят годы и точки, остаётся одна линия */
+const O=new Float32Array(N),Y=new Float32Array(N),G=new Float32Array(N).fill(-1),V=new Float32Array(N).fill(-1),J=new Float32Array(N).fill(-1);
 const bit=items.map((el,k)=>kind[k]==='node'?[el.firstElementChild,el.querySelector('.st'),el.querySelector('.dot')]:kind[k]==='period'?[el.firstElementChild]:null);
+const core=items.map(el=>el.querySelector('.w'));
 let hold=0,holdT=0,holdMs=300,hush=0,hushT=0,hushMs=260,eye=0,eyeT=null,mv=null,busy=false;
 const unit=v=>v<0?0:v>1?1:v,soft=v=>v*v*(3-2*v);
-function nearPhone(a,b){for(let k=a;k<=b;k++)if(!isNear[k]){O[k]=Y[k]=-1;G[k]=V[k]=-1;}}
+function nearPhone(a,b){for(let k=a;k<=b;k++)if(!isNear[k]){O[k]=Y[k]=-1;G[k]=V[k]=J[k]=-1;}}
 /* кривая движения как функция: нужна и анимации, и расчёту того, что сейчас на экране */
 const ease=(x1,y1,x2,y2)=>{const f=x=>{if(x<=0)return 0;if(x>=1)return 1;let a=0,b=1;for(let i=0;i<16;i++){const m=(a+b)/2;if(bez(m,x1,x2)<x)a=m;else b=m;}return bez(a,y1,y2);};f.css=`cubic-bezier(${x1},${y1},${x2},${y2})`;return f;};
 const GLIDE=ease(.45,.02,.16,1),CATCH=ease(.2,.55,.2,1),LAND=ease(.1,.55,.16,1);
 const Dy=new Float32Array(N),Hy=new Float32Array(N);
 const rest_=now=>mv?[1-mv.e((now-mv.t)/mv.T),1-GLIDE((now-mv.t-mv.w)/mv.T2)]:[0,0];
-function paint(k,g,v){
-  if(Math.abs(g-G[k])<.004&&Math.abs(v-V[k])<.004)return;
-  const b=bit[k];
-  if(!b){const s=items[k].style;s.scale=.55+.45*v;s.opacity=unit(v*1.5-.1);}
-  else{
-    if(g!==G[k]){const s=b[0].style;s.translate=`${-40*(1-g)}px 0`;s.opacity=unit(g*1.35-.12);if(b[1])b[1].style.scale=`${g} 1`;}
-    if(b[2])b[2].style.scale=(.5+.5*g)*v;
+/* полосы роста: внизу 130 точек, вверху 70. Первая и последняя даты до края экрана не доезжают,
+   поэтому их полоса кончается там, где они останавливаются */
+const KNOB=kind.map(t=>t==='node'?23:t==='year'?13:60),low=new Float32Array(N),high=new Float32Array(N);
+let b0y=0,t1y=0,zone='';
+function shores(){
+  b0y=VH-92;t1y=head-4;const b=b0y-130,t=t1y+70,z=b0y+'/'+t1y;
+  if(z!==zone){zone=z;track.style.setProperty('--b0',b0y+'px');track.style.setProperty('--b1',b+'px');track.style.setProperty('--t0',t+'px');track.style.setProperty('--t1',t1y+'px');}
+  for(let k=0;k<N;k++){
+    const a=Math.min(b0y-12,Math.max(b,P[k]+KNOB[k]-maxP)),c=Math.max(t1y+12,Math.min(t,P[k]+KNOB[k]));
+    if(a!==b)items[k].style.setProperty('--b1',a+'px');else if(low[k]&&low[k]!==b)items[k].style.removeProperty('--b1');
+    if(c!==t)items[k].style.setProperty('--t0',c+'px');else if(high[k]&&high[k]!==t)items[k].style.removeProperty('--t0');
+    low[k]=a;high[k]=c;
   }
-  G[k]=g;V[k]=v;
 }
-function plain(){for(let k=0;k<N;k++){const b=bit[k];if(b)b.forEach(e=>{e.style.translate=e.style.scale=e.style.opacity='';});else items[k].style.scale=items[k].style.opacity='';G[k]=V[k]=-1;}}
+const NATIVE=CSS.supports('animation-timeline: view()')&&CSS.supports('animation-range: exit-crossing 0px exit-crossing 1px');
+/* переход «край ведёт код ↔ край ведёт прокрутка» делается по нескольку дат за кадр: вид у них в этот миг
+   одинаковый, поэтому его не видно, а кадр не тяжелеет */
+const held=new Uint8Array(N);
+function glue(k,on){if(held[k]===on)return;held[k]=on;items[k].classList.toggle('glued',!!on);}
+function unglue(){for(let k=0;k<N;k++)glue(k,0);}
+/* f — складка, v — точки и годы, e — край; e=1, когда край ведёт сама прокрутка */
+function paint(k,f,v,e){
+  if(!f&&bit[k]&&!held[k])e=0;/* сложенная дата не видна: её край не перерисовывается */
+  const same=Math.abs(e-J[k])<.004&&(e!==1||J[k]===1);
+  if(same&&Math.abs(f-G[k])<.004&&Math.abs(v-V[k])<.004&&(f!==1||G[k]===1)&&(v!==1||V[k]===1))return;
+  const b=bit[k],w=core[k].style;
+  if(!b){
+    const s=items[k].style;if(v!==V[k]){s.scale=.55+.45*v;s.opacity=unit(v*1.5-.1);}
+    if(!same){const m=Math.min(1,e*1.3);w.scale=e===1?'':.55+.45*m;w.opacity=e===1?'':unit(m*1.5-.1);}
+  }else{
+    if(f!==G[k]){const s=b[0].style;s.translate=`${-40*(1-f)}px 0`;s.opacity=unit(f*1.35-.12);}
+    if(!same){w.translate=e===1?'':`${-40*(1-e)}px 0`;w.opacity=e===1?'':unit(e*1.35-.12);}
+    if(b[1])b[1].style.scale=`${f*e} 1`;
+    if(b[2])b[2].style.scale=(.5+.5*f*e)*v;
+  }
+  G[k]=f;V[k]=v;J[k]=e;
+}
+function plain(){unglue();for(let k=0;k<N;k++){const b=bit[k];if(b)b.forEach(e=>{e.style.translate=e.style.scale=e.style.opacity='';});else items[k].style.scale=items[k].style.opacity='';const w=core[k].style;w.translate=w.scale=w.opacity='';G[k]=V[k]=J[k]=-1;}}
+/* запас дат за краем экрана пополняется по одной-две за кадр: медленная прокрутка не спотыкается
+   о пачку новых слоёв. На полном ходу и при прыжке — сразу весь */
+function drift(p,quick){
+  const a=firstAfter(p),b=lastBefore(p+VH),m=VH*.45;
+  const A_=Math.min(a,firstAfter(p-m)),B_=Math.max(b,lastBefore(p+VH+m));
+  if(n1<0||a>n1||b<n0||quick){if(n1<0||n0>a||n1<b||n0<A_-24||n1>B_+24||(n0>A_&&n0>=a-3)||(n1<B_&&n1<=b+3))near(A_,B_);return false;}
+  const lo=n0>A_?Math.min(a,Math.max(A_,n0-1)):n0<A_-8?n0+1:n0,hi=n1<B_?Math.max(b,Math.min(B_,n1+1)):n1>B_+8?n1-1:n1;
+  if(lo!==n0||hi!==n1)near(lo,hi);
+  return n0>A_||n1<B_;
+}
+/* скорость прокрутки. Safari присылает положение страницы неровно, а пока прячется или выезжает
+   его панель — раз в 100 мс. Поэтому путь делится на время с прошлого сдвига, а не на длину кадра:
+   иначе спокойный ход выглядит как череда рывков, и даты начинают складываться посреди экрана */
+let movedT=0,gait=0,gap_=16;
+function stride(p,now,dt,H){
+  const by=Math.abs(p-lastP2);
+  if(by>H*1.2){movedT=now;gait=0;return 0;}
+  if(by){const d=now-movedT;gap_=d>190?dt:d;gait=by/Math.max(4,gap_);movedT=now;}
+  else if(now-movedT>Math.min(130,gap_*1.6+6))gait=0;
+  return gait;
+}
 function tide(p){
-  const now=performance.now(),dt=Math.min(64,Math.max(1,now-lastT)),H=innerHeight,lim=maxP;
-  p=Math.max(0,Math.min(lim,p));
-  const by=Math.abs(p-lastP2);lastT=now;lastP2=p;
-  const [ra,rb]=rest_(now);let v=by>H*1.2?0:by/dt;
+  const now=performance.now(),dt=Math.min(64,Math.max(1,now-lastT)),H=VH;
+  p=Math.max(0,Math.min(Math.max(maxP,docH-innerHeight),p));
+  let v=stride(p,now,dt,H);lastT=now;lastP2=p;
+  const [ra,rb]=rest_(now);
   if(mv){if(mv.fly)v=Math.abs(mv.last-ra)*mv.fly/dt;mv.last=ra;if(now>mv.end){mv=null;Dy.fill(0);Hy.fill(0);}}
   pace+=(v-pace)*(1-Math.exp(-dt/(v>pace?45:95)));if(pace<.004)pace=0;
   const q=pace/H,fast=mv?.fly?unit((ra*mv.fly-10)/70):unit((q-.0021)/.0027);
@@ -290,21 +341,28 @@ function tide(p){
   hold=go(hold,holdT,holdMs);hush=go(hush,hushT,hushMs);
   /* под пальцем, иначе — в середине */
   const want=eyeT??(finY&&pace?Math.max(H*.25,Math.min(H*.72,finY)):H*.45);eye+=(want-eye)*(1-Math.exp(-dt/120));
-  if(!mv&&q<.02)around(p,firstAfter(p),lastBefore(p+H));
-  const u=Math.max(fast,hold),bot=H-92+Math.max(0,130-(lim-p)),top=head-4-Math.max(0,70-p),far=H*.62;
-  /* выбранная в поиске дата летит поверх: остальные рядом с ней не раскрываются */
-  const c=mv?.c,cy=c?c.y+c.by*GLIDE((now-mv.t)/c.T)+23:0;
-  let wait=false;
+  const more=!mv&&q<.02&&drift(p,q>.0021||hold>0);
+  const u=Math.max(fast,hold),far=H*.62,c=mv?.c,cy=c?c.y+c.by*GLIDE((now-mv.t)/c.T)+23:0;
+  /* пока страница едет к дате, её части стоят не там, где думает браузер, — край считается здесь.
+     На большой скорости тексты сложены, и вести их край нечему: браузер не тратит силы на невидимое */
+  const native=NATIVE&&!mv&&!calm.matches,rapid=q>.0042;let few=mv?N:rapid?3:10;
+  let wait=more;
   for(let k=n0;k<=n1;k++){
     if(!isNear[k])continue;
-    const t=kind[k],y=P[k]-p+Dy[k]*ra+Hy[k]*rb+(t==='node'?23:t==='year'?13:60),d=unit(Math.abs(y-eye)/far)*.85;
-    const own=cur&&k===cur.k,w=mv?.fly&&cur&&k>cur.k?Math.max(u,unit(rb*4)):u,a=own?1:1-soft(unit(w*1.85-.85+d)),b=own?1:1-soft(unit(hush*1.85-.85+d)),z=c&&!own?unit((Math.abs(y-cy)-34)/46):1;
+    const t=kind[k],y=P[k]-p+Dy[k]*ra+Hy[k]*rb+KNOB[k],own=cur&&k===cur.k;let a=1,b=1;
+    if(!own){
+      const w=mv?.fly&&cur&&k>cur.k?Math.max(u,unit(rb*4)):u;
+      if(w||hush){const d=unit(Math.abs(y-eye)/far)*.85;if(w)a=1-soft(unit(w*1.85-.85+d));if(hush)b=1-soft(unit(hush*1.85-.85+d));}
+    }
     if(O[k]<0){O[k]=a;Y[k]=b;}
-    else{O[k]=go(O[k],a,a<O[k]?150:300);Y[k]=go(Y[k],b,b<Y[k]?130:260);if(O[k]!==a||Y[k]!==b)wait=true;}
-    const x=own?1:Math.min(unit((bot-y)/130),unit((y-top)/70)),e=1-(1-x)*(1-x);
+    else if(O[k]!==a||Y[k]!==b){O[k]=go(O[k],a,a<O[k]?150:300);Y[k]=go(Y[k],b,b<Y[k]?130:260);if(O[k]!==a||Y[k]!==b)wait=true;}
     if(calm.matches)continue;
-    if(t==='year')paint(k,1,z*Y[k]*(own?1:Math.min(1,e*1.3)));
-    else paint(k,own&&k===mute?0:e*z*O[k],own&&k===mute?0:z*Y[k]);
+    /* выбранная в поиске дата летит поверх: остальные рядом с ней не раскрываются */
+    const z=c&&!own?unit((Math.abs(y-cy)-34)/46):1;let e=1;
+    if(native&&!rapid!==!!held[k]&&few>0||!native&&held[k]){few--;glue(k,native&&!rapid?1:0);}
+    if(!held[k]&&native&&!rapid)wait=true;
+    if(!held[k]&&!own){const x=Math.min(unit((b0y-y)/(b0y-low[k])),unit((y-t1y)/(high[k]-t1y)));e=1-(1-x)*(1-x);}
+    if(own&&k===mute)paint(k,0,0,1);else paint(k,t==='year'?1:z*O[k],z*Y[k],e);
   }
   busy=wait||!!mv||pace>0||hold!==holdT||hush!==hushT||Math.abs(want-eye)>1;
   if(busy)queue();
@@ -322,13 +380,13 @@ let after=null;
 function enter(quick){
   live=true;frozen=false;main.classList.remove('away');
   if(dirty||wideNow!==wide.matches)measure();
-  const p=pos(),[L,R]=edges(p),a=firstAfter(L),b=lastBefore(R),span=wideNow?len:innerHeight;
+  const p=pos(),[L,R]=edges(p),a=firstAfter(L),b=lastBefore(R),span=wideNow?len:VH;
   calmDown();b0=a;b1=b;
   if(!wideNow){Dy.fill(0);Hy.fill(0);mv=null;mute=-1;maxP=maxPos();}
-  main.classList.add('set');around(p,a,b);axis.classList.add('bare');rail.classList.add('bare');void axis.offsetWidth;
+  main.classList.add('set');around(p,a,b);if(!quick){axis.classList.add('bare');rail.classList.add('bare');}void axis.offsetWidth;
   if(!wideNow){
     /* линия рисуется сверху вниз, даты растут за ней */
-    G.fill(-1);O.fill(-1);hold=hush=calm.matches||quick?0:1;fold(!!after&&!quick,{y:0,all:false,ms:after?300:820});tide(p);
+    G.fill(-1);J.fill(-1);O.fill(-1);hold=hush=calm.matches||quick?0:1;fold(!!after&&!quick,{y:0,all:false,ms:after?300:820});tide(p);
   }else if(!quick&&!calm.matches){
     for(let k=a;k<=b;k++){const f=Math.min(1,Math.max(0,(P[k]+off(k)-p)/span));items[k].style.setProperty('--d',Math.round(DRAW*reach(f))+'ms');}
     clearTimeout(dT);dT=setTimeout(calmDelays,DRAW+100);
@@ -345,7 +403,7 @@ function out(){
   main.classList.add('away');return 270;
 }
 function stay(){frozen=false;if(!wideNow&&!sk)fold(false,{y:0});queue();calmDelays();main.classList.remove('away');}
-new ResizeObserver(()=>{dirty=true;if(live)queue();}).observe(track);
+new ResizeObserver(()=>{dirty=true;ready=false;if(live)queue();}).observe(track);
 
 /* где мы */
 let queued=false,nowText='',railAt='',seenI=0;
@@ -353,7 +411,7 @@ function update(){
   queued=false;
   if(document.body.dataset.view!=='line')return;
   if(dirty||wideNow!==wide.matches)measure();
-  const W=wideNow,p=pos(),mark=p+(W?len:innerHeight)*.35;
+  const W=wideNow,p=pos(),mark=p+(W?len:VH)*.35;
   if(live)grow(p);
   let k;
   if(cur&&W)k=cur.i;
@@ -658,6 +716,15 @@ addEventListener('contextmenu',e=>{
   if(chosen||e.target.closest?.('a[href^="http"]'))return;
   e.preventDefault();getSelection().removeAllRanges();sk?endSearch():openSearch();
 });
+/* элемент под пальцем могут перерисовать посреди жеста. Касание остаётся за ним, но до окна уже не доходит,
+   и жест повис бы до следующего касания. Поэтому за убранный элемент события передаются окну отсюда */
+addEventListener('touchstart',e=>{
+  const el=e.target,off=new AbortController();
+  for(const k of ['touchmove','touchend','touchcancel'])el.addEventListener(k,e=>{
+    if(!el.isConnected){const c=new Event(k,{cancelable:true});c.touches=e.touches;c.changedTouches=e.changedTouches;dispatchEvent(c);if(c.defaultPrevented)e.preventDefault();}
+    if(k!=='touchmove'&&!e.touches.length)off.abort();
+  },{passive:k!=='touchend',signal:off.signal});
+},{passive:true});
 /* долгое нажатие пальцем — тоже поиск. Это одно движение: пока палец держат, даты складываются
    в линию к нему, и на той же линии открывается поиск. Отпустили раньше — раскрываются обратно */
 const press=$('press');let lp=null;
@@ -709,7 +776,7 @@ let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(w
 history.scrollRestoration='manual';
 addEventListener('pagehide',()=>{try{sessionStorage.setItem('bh.y',Math.round(document.body.dataset.view==='line'?pos():A.line.saved));}catch{}});
 A.line={
-  fresh(){G.fill(-1);V.fill(-1);queue();},
+  fresh(){G.fill(-1);V.fill(-1);J.fill(-1);queue();},
   show(id,smooth){
     const hit=id&&nodes.find(n=>n.events.some(e=>e.id===id));
     if(hit)smooth?go(hit):open(hit.i,true);
@@ -720,8 +787,27 @@ A.line={
   caption(id){const n=id&&nodes.find(n=>n.events.some(e=>e.id===id));return n?`${n.year} · ${SHORT[n.period-1]}`:nowText;},
   /* Safari выгружает вкладки: место в ленте возвращаем после перезагрузки */
   get live(){return live;},enter,out,stay,
-  /* видимые части ленты: за пальцем при перелистывании идут только они */
-  pieces(){return [...items.slice(n0,n1+1),axis,rail];},
+  /* размеры ленты, пока она скрыта: первый переход к ней не ждёт раскладки */
+  ready(){if(wide.matches)return;measure();ready=true;if(document.body.dataset.view!=='line'){docH=P[N-1]+items[N-1].offsetHeight+112;maxP=Math.max(0,docH-VH);shores();dirty=true;}},
+  /* снимок ленты на её месте — для перелистывания. Чужой разметки не требует: всё посчитано в P */
+  sheet(){
+    const here=document.body.dataset.view==='line';
+    if(here?dirty:!ready)this.ready();
+    const p=here?pos():Math.max(0,Math.min(maxP,this.saved)),s=Turn.sheet(main),ol=track.cloneNode(false);
+    s.classList.remove('spun','away');ol.style.cssText=track.style.cssText+';position:absolute;inset:0';
+    s.append(axis.cloneNode(true),ol);
+    for(let k=firstAfter(p-20);k<N&&P[k]<p+VH+20;k++){
+      const el=items[k],c=el.cloneNode(true),t=kind[k],own=cur?.k===k,y=P[k]-p+KNOB[k];
+      const x=own||calm.matches?1:Math.min(unit((b0y-y)/(b0y-low[k])),unit((y-t1y)/(high[k]-t1y))),e=1-(1-x)*(1-x),f=here&&O[k]>=0&&!own?O[k]:1,w=c.querySelector('.w').style;
+      c.classList.remove('glued');c.classList.add('near');c.style.cssText=`position:absolute;margin:0;top:${P[k]-p}px;left:${el.offsetLeft}px;${t==='year'?'':'right:0'}`;
+      if(t==='year'){const m=Math.min(1,e*1.3);w.translate='';w.scale=.55+.45*m;w.opacity=unit(m*1.5-.1);}
+      else{const g=e*f,b=c.firstElementChild.style;b.translate=b.opacity=w.scale='';w.translate=`${-40*(1-g)}px 0`;w.opacity=unit(g*1.35-.12);
+        if(t==='node'){c.querySelector('.st').style.scale=`${g} 1`;c.querySelector('.dot').style.scale=.5+.5*g;}}
+      ol.append(c);
+    }
+    s.append(main.querySelector('.veil-rail').cloneNode(true),rail.cloneNode(true));
+    return Turn.tidy(s);
+  },
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
   leave(){stop();chase.on=false;this.saved=pos();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
   back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}

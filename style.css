@@ -95,7 +95,7 @@ a{color:inherit}
 .panel h3{font-size:13px;font-weight:600;margin:18px 0 8px}
 .quote{display:block;font-size:14px;line-height:1.55;color:var(--t2);text-decoration:none;padding-left:12px;border-left:1px solid var(--line2);transition:color .25s,border-color .25s}
 .quote+.quote{margin-top:12px}
-.quote small,.qlist small{display:block;font-size:12px;color:var(--t3);margin-top:4px}
+.quote small{display:block;font-size:12px;color:var(--t3);margin-top:4px}
 .ask{display:block;text-decoration:none;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--s2);transition:border-color .25s}
 .ask strong{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
 .ask span{display:block;font-size:14px;line-height:1.45;color:var(--t2)}
@@ -108,11 +108,6 @@ a{color:inherit}
 .page{padding:calc(var(--top) + 20px) 16px 48px}
 .page-in{max-width:1180px;margin:0 auto}
 .page-in section{margin-bottom:40px}
-.page-in h2{font-size:20px;font-weight:600;letter-spacing:-.02em;margin-bottom:12px}
-.qlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:8px}
-.qlist a{display:flex;gap:14px;height:100%;padding:14px 16px;border:1px solid var(--line);border-radius:10px;text-decoration:none;transition:border-color .25s,background .25s}
-.qlist b{font-size:14px;font-weight:600;min-width:22px;font-variant-numeric:tabular-nums}
-.qlist span{font-size:14px;line-height:1.45;color:var(--t2)}
 
 /* ответ: текст на странице, лента вопроса лежит поверх него */
 .answer{--strip:112px}
@@ -273,14 +268,63 @@ a{color:inherit}
 /* дата вдали от экрана — только точка на линии: быстрая прокрутка не рисует лишнего текста */
 .node:not(.near)>button,.node:not(.near)::before,.node:not(.near)>.st,.period:not(.near)>div{visibility:hidden}
 
-/* перелистывание */
-.turn{position:fixed;left:50%;top:50%;z-index:9;opacity:0;pointer-events:none;font-size:34px;font-weight:600;letter-spacing:-.03em;color:var(--t2);transform:translate(-50%,-50%);transition:color .2s,scale .3s var(--ease)}
-.turn.ok{color:var(--t);scale:1.06}
-.led{transition:none!important;will-change:translate,opacity}
+@keyframes text-in{0%{transform:translateX(-40px);opacity:0}10%{transform:translateX(-32.4px);opacity:0.136}20%{transform:translateX(-25.6px);opacity:0.366}30%{transform:translateX(-19.6px);opacity:0.569}40%{transform:translateX(-14.4px);opacity:0.744}50%{transform:translateX(-10px);opacity:0.893}60%{transform:translateX(-6.4px);opacity:1}70%{transform:translateX(-3.6px);opacity:1}80%{transform:translateX(-1.6px);opacity:1}90%{transform:translateX(-0.4px);opacity:1}100%{transform:translateX(-0px);opacity:1}}
+@keyframes text-out{0%{transform:translateX(-0px);opacity:1}10%{transform:translateX(-0.4px);opacity:1}20%{transform:translateX(-1.6px);opacity:1}30%{transform:translateX(-3.6px);opacity:1}40%{transform:translateX(-6.4px);opacity:1}50%{transform:translateX(-10px);opacity:0.893}60%{transform:translateX(-14.4px);opacity:0.744}70%{transform:translateX(-19.6px);opacity:0.569}80%{transform:translateX(-25.6px);opacity:0.366}90%{transform:translateX(-32.4px);opacity:0.136}100%{transform:translateX(-40px);opacity:0}}
+@keyframes tick-in{0%{transform:scaleX(0)}10%{transform:scaleX(0.19)}20%{transform:scaleX(0.36)}30%{transform:scaleX(0.51)}40%{transform:scaleX(0.64)}50%{transform:scaleX(0.75)}60%{transform:scaleX(0.84)}70%{transform:scaleX(0.91)}80%{transform:scaleX(0.96)}90%{transform:scaleX(0.99)}100%{transform:scaleX(1)}}
+@keyframes tick-out{0%{transform:scaleX(1)}10%{transform:scaleX(0.99)}20%{transform:scaleX(0.96)}30%{transform:scaleX(0.91)}40%{transform:scaleX(0.84)}50%{transform:scaleX(0.75)}60%{transform:scaleX(0.64)}70%{transform:scaleX(0.51)}80%{transform:scaleX(0.36)}90%{transform:scaleX(0.19)}100%{transform:scaleX(0)}}
+@keyframes bead-in{0%{transform:scale(0.5)}10%{transform:scale(0.595)}20%{transform:scale(0.68)}30%{transform:scale(0.755)}40%{transform:scale(0.82)}50%{transform:scale(0.875)}60%{transform:scale(0.92)}70%{transform:scale(0.955)}80%{transform:scale(0.98)}90%{transform:scale(0.995)}100%{transform:scale(1)}}
+@keyframes bead-out{0%{transform:scale(1)}10%{transform:scale(0.995)}20%{transform:scale(0.98)}30%{transform:scale(0.955)}40%{transform:scale(0.92)}50%{transform:scale(0.875)}60%{transform:scale(0.82)}70%{transform:scale(0.755)}80%{transform:scale(0.68)}90%{transform:scale(0.595)}100%{transform:scale(0.5)}}
+@keyframes pill-in{0%{transform:scale(0.55);opacity:0}10%{transform:scale(0.661);opacity:0.27}20%{transform:scale(0.761);opacity:0.602}30%{transform:scale(0.848);opacity:0.895}40%{transform:scale(0.924);opacity:1}50%{transform:scale(0.989);opacity:1}60%{transform:scale(1);opacity:1}70%{transform:scale(1);opacity:1}80%{transform:scale(1);opacity:1}90%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes pill-out{0%{transform:scale(1);opacity:1}10%{transform:scale(1);opacity:1}20%{transform:scale(1);opacity:1}30%{transform:scale(1);opacity:1}40%{transform:scale(1);opacity:1}50%{transform:scale(0.989);opacity:1}60%{transform:scale(0.924);opacity:1}70%{transform:scale(0.848);opacity:0.895}80%{transform:scale(0.761);opacity:0.602}90%{transform:scale(0.661);opacity:0.27}100%{transform:scale(0.55);opacity:0}}
+@keyframes beat{from{background-color:rgb(0 0 0/0)}to{background-color:rgb(0 0 1/0)}}
+
+/* перелистывание: лист из полос (turn.js) лежит над страницей, но под шапкой */
+:root{--leafc:30 30 30;--dim:.62;--fall:.5}
+@media (prefers-color-scheme:light){:root{--leafc:226 226 226;--dim:.14;--fall:.13}}
+.turn{position:fixed;inset:0;z-index:9;pointer-events:none}
+.turning .veil-top{z-index:9}
+.leaf{position:absolute;left:0;top:0;width:100%;height:100lvh;overflow:hidden;perspective:320vw;perspective-origin:50% 42%}
+.leaf-base{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
+.leaf-dim{position:absolute;inset:0;background:rgb(0 0 0/var(--dim));will-change:opacity}
+.leaf-cast{position:absolute;left:-1px;top:0;width:88px;height:100%;background:linear-gradient(90deg,rgb(0 0 0/var(--fall)),rgb(0 0 0/calc(var(--fall)*.38)) 32%,rgb(0 0 0/0));will-change:transform,opacity}
+.slat,.pane,.leaf-base{contain:strict}
+.slat{position:absolute;left:0;top:0;height:100%;overflow:hidden;background:var(--bg);transform-origin:0 0;will-change:transform}
+.pane{position:absolute;top:0;height:100%;background:var(--bg)}
+.frost,.more,.full-size{position:absolute;left:0;top:0;transform-origin:0 0}
+.more{width:100%;height:100%}
+.more{-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000)}
+.word{white-space:pre;color:transparent;text-shadow:0 0 var(--r) var(--ink)}
+.fading{opacity:calc(var(--k)*var(--f))}
+.blot{box-shadow:0 0 var(--r) var(--ink)}
+.tone{will-change:opacity}
+.frost{will-change:transform,opacity}
+.sheet-top{position:absolute;inset:0 0 auto;height:calc(var(--top) + 32px);background:linear-gradient(to top,rgb(var(--bgc)/0),rgb(var(--bgc)/.36) 14%,rgb(var(--bgc)/.78) 30%,rgb(var(--bgc)/.96) 44%,rgb(var(--bgc)) 56%)}
+.tone{position:absolute;inset:0;background:linear-gradient(90deg,rgb(var(--leafc)/calc(var(--a)*.94)),rgb(var(--leafc)/calc(var(--b)*.94)))}
+.rim{background:none;border-right:1px solid var(--line2)}
+/* снимок страницы: одна плоская картинка без своих слоёв и движений */
+.sheet{position:absolute;inset:0;width:100%;max-width:none;margin:0;padding:0;overflow:visible;contain:layout;display:block}
+.sheet,.sheet *,.sheet *::before,.sheet *::after{will-change:auto!important;animation:none!important;transition:none!important}
 
 @media not all and (min-width:900px) and (min-height:520px){
-  .near>button,.near>.st,.near>.dot,.near>div,.year.near{will-change:transform,opacity}
-  .year{transform-origin:17px 50%}
+  .near>button,.near>.st,.near>.dot,.near>div,.near .w,.year.near{will-change:transform,opacity}
+  .rail b{will-change:transform}
+  .w{display:block}
+  .year{transform-origin:17px 50%;padding:0;border:0;background:none}
+  .year>.w{transform-origin:17px 50%;padding:2px 10px;background:var(--bg);border:1px solid var(--line);border-radius:999px}
+  /* рост дат у краёв экрана ведёт сама прокрутка; полосы роста (--b0…--t1) ставит shores() в app.js */
+  @supports (animation-timeline:view()){
+    .near{--o:23px}.near.glued{view-timeline:--row block}
+    .period{--o:60px}.year{--o:13px}
+    .glued.near:not(.sel) :is(.w,.st,.dot){animation:text-in linear backwards,text-out linear forwards;animation-timeline:--row;
+      animation-range:exit-crossing calc(var(--o) - var(--b0)) exit-crossing calc(var(--o) - var(--b1)),exit-crossing calc(var(--o) - var(--t0)) exit-crossing calc(var(--o) - var(--t1))}
+    .glued.near:not(.sel) .st{animation-name:tick-in,tick-out}
+    .glued.near:not(.sel,.hit,.ping) .dot{animation-name:bead-in,bead-out}
+    .glued.year.near .w{animation-name:pill-in,pill-out}
+    .glued.near:is(.hit,.ping) .dot{animation:none}
+    /* Safari, пока двигает свою панель, сообщает странице её положение раз в 100 мс (WebKit 331655).
+       Невидимая точка, привязанная к прокрутке цветом, возвращает обычную частоту */
+    body::after{content:"";position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;animation:beat linear both;animation-timeline:scroll(root block)}
+  }
   /* поиск открывается на той же линии: строки стоят там же, где стояли даты */
   .search{touch-action:none}
   .search.open{pointer-events:auto}
@@ -344,7 +388,8 @@ a{color:inherit}
   .slide{transition:translate .45s var(--ease)}
   .top h1 button:hover{opacity:.7}
   .period,.period:first-child{top:0;bottom:0;width:300px;padding:0;pointer-events:none}
-  .period div{position:absolute;left:0;right:12px;bottom:calc(50% + 28px);transition:opacity .25s}
+  .w{display:contents}
+  .period>div{position:absolute;left:0;right:12px;bottom:calc(50% + 28px);transition:opacity .25s}
   .period h2{font-size:34px}
   .period::after{content:"";position:absolute;left:-20px;top:calc(50% - 14px);width:1px;height:28px;background:var(--t)}
   .year{top:50%;margin:0;transform:translate(-50%,-50%)}
@@ -417,7 +462,7 @@ a{color:inherit}
 @media (hover:hover){
   .node>button:hover .x,.quote:hover{color:var(--t)}
   .quote:hover{border-color:var(--t)}
-  .ask:hover,.qlist a:hover{border-color:var(--t)}
+  .ask:hover{border-color:var(--t)}
   .btn:not(.solid):not(:disabled):hover{background:var(--hover)}
   .opts button:not(:disabled):hover{border-color:var(--t)}
   .pick:hover{border-color:var(--t2)}
@@ -503,3 +548,39 @@ a{color:inherit}
   .track,.axis{--sink:76px}
   #results li:nth-child(n+2){display:none}
 }
+
+/* ---------- колесо тем (wheel.js) ---------- */
+#v-q{position:fixed;inset:0;height:100lvh;padding:0;overflow:hidden}
+.wheel{position:absolute;inset:0;overflow:hidden;outline:none;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.wheel.held{cursor:grabbing}
+@media (hover:none){body .wheel,body .wheel *{touch-action:none}}
+.wheel svg{position:absolute;overflow:visible;fill:none;stroke:var(--line2);stroke-width:1}
+.wheel .fine{stroke:var(--line)}
+.wh-rim svg{left:var(--cx);top:var(--cy);transform-origin:0 0;will-change:transform}
+.wh-cogs svg{transform-origin:0 0;will-change:transform}
+.wh-cogs .body{fill:var(--bg)}
+.wh-core svg{transform-origin:50% 50%;will-change:transform}
+.wh-core text{fill:var(--t3);stroke:none;font-size:12px;letter-spacing:.02em}
+.wh-core .dots{stroke-dasharray:1 6;stroke-linecap:round}
+.wh-core .full{fill:var(--t2);stroke:none}
+.wh-hub{position:absolute;left:var(--cx);top:var(--cy);width:104px;height:104px;margin:-52px;border-radius:50%;background:var(--t);color:var(--inv);font-size:28px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;display:grid;place-items:center}
+/* строка — узкая полоса на своём радиусе; поворачивается вокруг центра колеса */
+.wh-row{position:absolute;left:calc(var(--cx) + var(--R) - var(--in));top:calc(var(--cy) - 48px);width:calc(100vw - var(--cx) - var(--R) + var(--in) - 18px);height:96px;transform-origin:calc(var(--in) - var(--R)) 48px;will-change:transform;pointer-events:none}
+.wh-row>b,.wh-text{pointer-events:auto;cursor:pointer}
+.wh-row>b{position:absolute;left:4px;top:38px;width:32px;text-align:center;font-size:13px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.wh-text{position:absolute;left:calc(var(--in) + 24px);width:fit-content;max-width:calc(100% - var(--in) - 24px);top:50%;translate:0 -50%}
+.wh-name{display:block;font-size:14px;line-height:18px;font-weight:500;letter-spacing:-.005em;text-wrap:pretty;will-change:opacity}
+.wh-solid{white-space:nowrap}
+.wh-haze{position:absolute;inset:0;--ink:var(--t);color:transparent;text-shadow:0 0 6px var(--ink)}
+.wh-row small{position:absolute;left:0;top:100%;padding-top:3px;font-size:12px;line-height:16px;color:var(--t3);white-space:nowrap}
+.wh-slot{position:absolute;left:calc(var(--cx) + var(--R) - 42px);top:calc(var(--cy) - 14px);width:32px;height:28px;border:1px solid var(--t2);border-radius:5px;pointer-events:none}
+.wh-pawl{position:absolute;left:calc(var(--cx) + var(--R) - 5px);top:calc(var(--cy) - 5px);width:10px;height:10px;background:var(--t);clip-path:polygon(0 50%,100% 0,100% 100%);will-change:transform;pointer-events:none}
+.wheel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgb(var(--bgc)) 0,rgb(var(--bgc)/.9) 62px,rgb(var(--bgc)/0) 130px,rgb(var(--bgc)/0) calc(100% - 90px),rgb(var(--bgc)/.85))}
+body[data-view=q] .veil-top{display:none}
+.wheel:focus-visible .wh-slot{outline:2px solid var(--t);outline-offset:3px}
+.roomy .wh-name{font-size:16px;line-height:22px}
+.roomy .wh-text{max-width:min(560px,calc(100% - var(--in) - 24px))}
+.wh-text::before{content:"";position:absolute;inset:-8px -12px -8px -14px}
+
+@media (hover:hover){.wh-row:not(.on) .wh-text:hover .wh-name:not(.wh-haze){color:var(--t);opacity:1!important}}
+@media(max-width:380px){.wh-name{font-size:13px;line-height:16px}}
