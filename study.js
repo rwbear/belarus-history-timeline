@@ -16,7 +16,7 @@ function renderWheel(){
     label:'Вопросы',start:store.get('q',1)-1,top:()=>wide.matches?0:60,
     items:questions.map((t,i)=>({title:/ гг?\.$/.test(t)?t:t.replace(/\.$/,''),note:`Открыть · ${dates(A.group(A.ofQ(i+1)).length)}`})),
     groups:GROUPS.map(([name,a,b])=>({name,from:a-1,to:b-1})),
-    busy:()=>!!sw?.on||A.held||!!ghost||!!shot,grab:()=>{sw=null;},
+    busy:()=>!!sw?.on||A.held||!!ghost||!!shot,grab:()=>{sw=null;},stir:()=>homing?.hurry(),
     open:i=>{location.hash='#/q/'+(i+1);},
     rest:i=>store.set('q',i+1),
     /* подпись под названием показывает раздел, но не мелькает на ходу */
@@ -319,10 +319,10 @@ function nav(v,h,still){
 }
 const idle=window.requestIdleCallback||(f=>setTimeout(f,700));let idling=0;
 /* колесо, которое ещё гаснет поверх открытого ответа */
-let shot=null,ghost=null;
+let shot=null,ghost=null,homing=null;
 const bury=()=>{if(!ghost)return;const g=ghost;ghost=null;g.cancel();vq.classList.remove('leaving');shot?.an.clear();shot=null;vq.hidden=view!=='q';};
 function show(v){
-  bury();
+  homing?.end();bury();
   if(v===view)return;
   if(view==='line')A.line.leave();
   if(view==='q')wheel.stop();
@@ -368,7 +368,7 @@ addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition;});
 const cover=$('curtain');let wave=null,way=0,going=null,timer=0,anim=null;
 const uncover=()=>{clearTimeout(timer);going=null;anim?.cancel();anim?.clear?.();anim=null;shot=null;};
 /* ---------- луч ----------
-   Бьёт из центра колеса к номеру, проходит через весь экран и опускается вниз: это и есть линия дат вопроса.
+   Выходит из имени раздела к номеру, проходит через весь экран и опускается вниз: это и есть линия дат вопроса.
    Название в это время само становится заголовком ответа */
 function land(s){
   const from=s.name.getBoundingClientRect(),size=parseFloat(getComputedStyle(s.name).fontSize);
@@ -384,13 +384,42 @@ function land(s){
     {transform:`translate(0,${s.y-y}px) scale(${w/L},1.5)`,backgroundColor:'var(--t)',offset:cross,easing:'cubic-bezier(.6,0,.15,1)'},
     {transform:'none'}],{duration:T});
   const t=$('flip'),r=t.getBoundingClientRect(),k=size/parseFloat(getComputedStyle(t).fontSize);
-  t.animate([{transformOrigin:'0 0',transform:`translate(${from.left-r.left}px,${from.top-r.top-6*k}px) scale(${k})`},{transformOrigin:'0 0',transform:'none'}],{duration:620,easing:'cubic-bezier(.5,0,.1,1)'});
+  t.animate([{transformOrigin:'0 0',transform:`translate(${from.left-r.left}px,${from.top+from.height/2-r.top-r.height*k/2}px) scale(${k})`},{transformOrigin:'0 0',transform:'none'}],{duration:620,easing:'cubic-bezier(.5,0,.1,1)'});
   /* остальное открывается, когда линия проходит мимо */
   [...va.querySelectorAll('.back,.ans>.s-era,.full h3,.full p,.full li')].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>r.height&&r.bottom>0&&r.top<h&&!e.closest('.fold'))
     .forEach(([e,r])=>e.animate([{opacity:0,transform:'translateY(-10px)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:480,easing:A.EASE,fill:'backwards',delay:300+Math.max(0,(r.top-s.y)/(y-s.y))*260+Math.min(1,r.top/s.y)*60}));
   [...va.querySelectorAll('.strip li')].map(e=>[e,e.getBoundingClientRect().left]).filter(([,l])=>l>-170&&l<w).forEach(([li,l])=>{
     const o={duration:520,easing:A.EASE,fill:'backwards',delay:T*.78+l/w*220};
     li.querySelector('i').animate([{transform:'scale(0)'},{}],o);li.firstChild.animate([{opacity:0,transform:`translateY(${li.classList.contains('up')?12:-12}px)`},{opacity:1,transform:'none'}],o);});
+}
+
+/* ---------- возврат к вопросам ----------
+   Луч в обратную сторону: линия дат поднимается и уходит в номер и в имя раздела, заголовок становится названием на колесе.
+   Колесо стоит на месте и слушается с первого кадра: если его тронули, остаток движения просто проходит быстрее */
+function home(h){
+  const t=$('flip'),r=t.getBoundingClientRect(),size=parseFloat(getComputedStyle(t).fontSize),line=va.querySelector('.strip-line'),lr=line.getBoundingClientRect(),sy=scrollY,H=innerHeight,w=innerWidth;
+  const seen=[...va.querySelectorAll('.back,.ans>.s-era,.full h3,.full p,.full li,.strip li,.strip .veil')].filter(e=>{const b=e.getBoundingClientRect();return b.height&&b.bottom>0&&b.top<H&&b.right>0&&b.left<w&&!e.closest('.fold');});
+  way=0;going=null;apply(h);uncover();
+  const s=wheel.hold(),n=s.name.getBoundingClientRect(),k=parseFloat(getComputedStyle(s.name).fontSize)/size,all=[];
+  va.hidden=false;va.style.top=-sy+'px';va.classList.add('leaving');line.style.visibility='hidden';
+  const add=(e,f,o)=>{const a=e.animate(f,{fill:'both',...o});all.push(a);return a;};
+  for(const e of seen)add(e,e.matches('.strip *')?[{opacity:0}]:[{opacity:0,filter:'blur(5px)'}],{duration:170,easing:'ease-out'});
+  /* заголовок и название — один путь: на середине, в размытии, одно сменяет другое */
+  const m=.45,c=(r.top+r.height/2)*(1-m)+(n.top+n.height/2)*m,z1=1+(k-1)*m,z2=1+(1/k-1)*(1-m),fly=r.bottom>70&&r.top<H-120;
+  add(t,[{transformOrigin:'0 0',transform:fly?`translate(${(n.left-r.left)*m}px,${c-r.height*z1/2-r.top}px) scale(${z1})`:'none',opacity:0,filter:'blur(4px)'}],{duration:190,easing:'cubic-bezier(.5,0,.9,.6)'});
+  add(s.name,[{transformOrigin:'0 0',transform:fly?`translate(${(r.left-n.left)*(1-m)}px,${c-n.height*z2/2-n.top}px) scale(${z2})`:'none',opacity:0,filter:'blur(4px)'},{transformOrigin:'0 0',transform:'none',filter:'blur(0)'}],{duration:380,delay:120,easing:'cubic-bezier(.1,.6,.2,1)',fill:'backwards'});
+  all.push(...wheel.rise(110));
+  /* линия */
+  const ray=document.createElement('i');ray.className='ray';document.body.append(ray);
+  const a0=Math.max(0,lr.left),b0=Math.max(a0,Math.min(w,lr.right)),at=(a,b,y,z)=>`translate(${a}px,${y}px) scale(${(b-a)/w},${z})`;
+  add(ray,[{transform:at(a0,b0,lr.top,.5),backgroundColor:'var(--line2)',easing:'cubic-bezier(.5,0,.15,1)'},{transform:at(s.x0,s.x1,s.y-1,1),backgroundColor:'var(--t)',offset:.78,easing:'ease-in'},{transform:at(s.x0,s.x0,s.y-1,1),backgroundColor:'var(--t)'}],{duration:500}).onfinish=()=>{ray.remove();freed=true;wheel.loose();};
+  /* кольцо разделов отпускают ровно один раз; keep — его тут же подхватывает новый луч */
+  let freed=false;
+  const me=homing={
+    hurry(){for(const a of all)if(a.playState==='running')a.updatePlaybackRate(3);},
+    end(keep){if(homing!==me)return;homing=null;if(!freed&&!keep)wheel.loose(320);all.forEach(a=>{a.onfinish=null;a.cancel();});ray.remove();line.style.visibility='';va.classList.remove('leaving');va.style.top='';va.hidden=view!=='a';}
+  };
+  Promise.all(all.map(a=>a.finished)).then(()=>me.end(),()=>{});
 }
 
 function unveil(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
@@ -421,7 +450,8 @@ function route(){
   };
   if(wave)wave.done.then(go);
   else if(view==='line')timer=setTimeout(go,A.line.out());
-  else if(to==='a'&&view==='q'&&wide.matches&&wheel.still&&wheel.at===h[1]-1&&(shot=wheel.fire())){const s=shot;anim=s.an;anim.onfinish=()=>{
+  else if(to==='q'&&view==='a'&&!way)home(h);
+  else if(to==='a'&&view==='q'&&wheel.still&&wheel.at===h[1]-1&&(homing?.end(true),shot=wheel.fire())){const s=shot;anim=s.an;anim.onfinish=()=>{
     /* пока луч летел, адрес мог смениться */
     if(place(going)==='a'&&wheel.at===going[1]-1&&!going[2]){way=0;land(s);}else go();};}
   else{anim=cover.animate([{opacity:0},{opacity:1}],{duration:120,easing:'ease-out',fill:'forwards'});anim.onfinish=go;}

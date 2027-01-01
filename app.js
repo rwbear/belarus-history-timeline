@@ -511,6 +511,8 @@ function unroll(p,on){
 function shed(p){
   p.style.cssText=`position:absolute;left:0;right:0;top:${p.offsetTop}px;pointer-events:none`;
 }
+/* адрес меняем, только пока он принадлежит ленте: человек мог уже уйти в другой раздел */
+const mineUrl=()=>/^(#\/?(e\/.*)?)?$/.test(location.hash);
 function open(i,instant,fly=0){
   const n=nodes[i];if(!n)return;
   if(sk)endSearch();
@@ -535,7 +537,7 @@ function open(i,instant,fly=0){
     if(slow){panelOf=old;flip(put,to,{n:n.k,was:old?was:-1,fly});unroll(panel,true);if(old)unroll(old,false);}
     else{put();(instant?setPos:glide)(to());}
   }
-  try{history.replaceState(null,'','#/e/'+n.events[0].id);}catch{}
+  if(mineUrl())try{history.replaceState(null,'','#/e/'+n.events[0].id);}catch{}
   queue();
 }
 /* далёкая дата: сначала лента докручивается до неё, потом дата раскрывается */
@@ -566,7 +568,7 @@ function close(){
     flip(()=>shed(p),()=>{const t=el.getBoundingClientRect().top;return t<topH()?Math.max(0,scrollY+t-topH()-36):null;},{was:k});unroll(p,false);
   }
   el.firstElementChild.focus({preventScroll:true});
-  try{history.replaceState(null,'',location.pathname+location.search+'#/');}catch{}
+  if(mineUrl())try{history.replaceState(null,'',location.pathname+location.search+'#/');}catch{}
   queue();
 }
 track.addEventListener('click',e=>{
@@ -705,7 +707,11 @@ input.addEventListener('input',find);
 list.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.k);});
 box.addEventListener('click',e=>{if(!wide.matches&&!e.target.closest('input,button'))cancelSearch();});
 stage.addEventListener('click',e=>{if(sk&&wide.matches&&!dragged&&!e.target.closest('.node'))endSearch();});
-addEventListener('hashchange',()=>{if(sk&&!after&&!here())endSearch();});
+addEventListener('hashchange',()=>{
+  /* ушли в другой раздел раньше, чем открылась лента: отложенный поиск отменяется вместе с затемнением */
+  if(after&&!mineUrl()){after=null;carry?.remove();carry=null;press.className='press';}
+  if(sk&&!after&&!here())endSearch();
+});
 
 /* правая кнопка мыши — поиск. Выделенный текст, поля и внешние ссылки сохраняют обычное меню */
 let chosen='',finger=false;

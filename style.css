@@ -543,8 +543,6 @@ a{color:inherit}
 .wheel svg{position:absolute;overflow:visible;fill:none;stroke:var(--line2);stroke-width:1}
 .wheel .fine{stroke:var(--line)}
 .wh-rim svg{left:var(--cx);top:var(--cy);transform-origin:0 0;will-change:transform}
-.wh-cogs svg{transform-origin:0 0;will-change:transform}
-.wh-cogs .body{fill:var(--bg)}
 .wh-core svg{transform-origin:50% 50%;will-change:transform}
 .wh-core text{fill:var(--t3);stroke:none;font-size:12px;letter-spacing:.02em}
 .wh-core .dots{stroke-dasharray:1 6;stroke-linecap:round}
@@ -581,5 +579,19 @@ body[data-view=q] .veil-top{display:none}
 .wh-beam{position:absolute;height:2px;background:var(--t);transform-origin:0 50%;will-change:transform;pointer-events:none}
 .wh-slot.lit{background:var(--t);border-color:var(--t)}
 .hit .wh-row.on>b{color:var(--inv)}
-.wh-slot{z-index:0}.wh-row>b{transition:color .12s}
+.wh-row>b{transition:color .12s}
 #v-q.leaving{z-index:4;pointer-events:none;will-change:opacity,filter}
+/* край кольца разделов на телефоне */
+.wh-core .still{left:var(--cx);top:var(--cy);will-change:auto}
+.wh-sec,.wh-edge{position:absolute;left:var(--cx);top:var(--cy);transform-origin:0 0;will-change:transform;pointer-events:none}
+.wh-sec{font-size:12px;line-height:16px;font-weight:400;letter-spacing:.02em;color:var(--t3);white-space:nowrap;transition:color .4s}
+.wh-sec.on{color:var(--t2)}
+.wh-edge{width:26px;height:1px;background:var(--line2)}
+.wh-edge::after{content:"";position:absolute;right:-2.5px;top:-2px;width:5px;height:5px;border-radius:50%;background:var(--t2)}
+/* имя, через которое проходит луч */
+.wh-core text.mid{fill:var(--t);transition-duration:.12s}
+.wh-sec.mid{color:var(--t);transition-duration:.12s}
+/* возврат: ответ гаснет поверх уже живого колеса, линия дат уходит обратно в кольцо */
+#v-a.leaving{position:fixed;left:0;right:0;z-index:4;pointer-events:none}
+#v-a.leaving *{pointer-events:none}
+.ray{position:fixed;left:0;top:0;width:100%;height:2px;z-index:5;background:var(--t);transform-origin:0 50%;will-change:transform;pointer-events:none}
