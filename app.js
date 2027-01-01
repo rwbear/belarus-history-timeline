@@ -788,7 +788,7 @@ const press=$('press');let lp=null;
 const unpress=()=>{if(!lp||lp.fired)return;clearTimeout(lp.t);if(lp.on){press.className='press';if(document.body.dataset.view==='line'&&!wide.matches)fold(false,{y:lp.y,ms:320});}lp=null;};
 addEventListener('touchstart',e=>{
   unpress();lp=null;
-  if(e.touches.length!==1||sk||carry||anim||mv||pace>.05||e.target.closest('.rail,.search,input'))return;
+  if(e.touches.length!==1||sk||carry||anim||mv||pace>.05||e.target.closest('.rail,.search,input,.tape,.sort'))return;
   const t=e.touches[0],me=lp={x:t.clientX,y:t.clientY,fired:false,on:false,t:0};
   me.t=setTimeout(()=>{if(lp!==me)return;me.on=true;
     if(document.body.dataset.view==='line'&&!wide.matches&&!calm.matches)fold(true,{y:me.y,all:false,ms:330});else press.className='press on';

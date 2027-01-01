@@ -1,0 +1,137 @@
+/* ---------- тест ----------
+   Всё внутри #v-test, имена с остальным приложением не пересекаются */
+:root{--glow:rgba(255,255,255,.42)}
+@media(prefers-color-scheme:light){:root{--glow:rgba(0,0,0,.2)}}
+#v-test button,#v-test a{text-decoration:none}
+#v-test .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#v-test .t{min-height:100svh;max-width:720px;margin:0 auto;padding:calc(var(--top) + 20px) 20px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+#v-test .sub{font-size:14px;line-height:20px;color:var(--t3);transition:color .2s}
+#v-test .btn{min-height:52px;padding:0 20px;border-radius:10px;font-size:16px;font-weight:500}
+#v-test .row{display:flex;gap:10px}#v-test .row>*{flex:1}
+
+/* круг: по бокам способы, снизу подпись и кнопка */
+#v-test .home{height:100svh;min-height:540px;max-width:none;display:grid;grid-template:minmax(0,1fr) auto auto/minmax(0,1fr) minmax(0,640px) minmax(0,1fr);padding:calc(var(--top) + 4px) 20px calc(22px + env(safe-area-inset-bottom));overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#v-test .dial{grid-area:1/2;position:relative;min-height:0;touch-action:none;cursor:grab}
+#v-test .dial.held{cursor:grabbing}
+#v-test .dial canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#v-test .side{grid-row:1;align-self:center;display:grid;gap:2px;transition:opacity .35s,transform .5s var(--ease),visibility 0s}
+#v-test .side.l{grid-column:1;justify-items:end;text-align:right}
+#v-test .side.r{grid-column:3;justify-items:start}
+#v-test .side button{padding:8px 12px;font-size:16px;line-height:24px;font-weight:500;color:var(--t3);transition:color .25s,opacity .25s}
+#v-test .side button[aria-pressed=true]{color:var(--t)}
+#v-test .side button:disabled{opacity:.45;cursor:default}
+#v-test .side hr{width:20px;height:1px;border:0;background:var(--line2);margin:10px 12px}
+#v-test .told{grid-area:2/1/2/4;width:100%;max-width:640px;height:80px;margin:8px auto 10px;text-align:center;transition:opacity .18s}
+#v-test .told.fast{opacity:.12}
+#v-test .told h3{font-size:19px;line-height:25px;font-weight:500;letter-spacing:-.012em;margin-top:3px;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#v-test .acts{grid-area:3/1/3/4;display:grid;justify-items:center;gap:4px}
+#v-test .acts .btn{width:300px;max-width:100%}
+#v-test .links{display:flex;gap:8px;min-height:40px}
+#v-test .links .sub{padding:10px 12px}
+
+/* луч от указателя к следующему экрану */
+.t-ray{position:fixed;z-index:5;left:-1px;top:0;width:2px;transform-origin:50% 0;background:var(--t);box-shadow:0 0 14px 1px var(--glow),0 0 44px 5px var(--glow);pointer-events:none;will-change:transform}
+
+/* задание */
+#v-test .t-back{position:fixed;z-index:11;right:25px;top:calc(env(safe-area-inset-top) + (var(--top) - env(safe-area-inset-top))/2 - 22px);height:44px;padding:0 7px;font-size:13px;color:var(--t3);transition:color .2s}
+#v-test .steps{display:flex;gap:6px}
+#v-test .steps i{flex:1;height:2px;border-radius:1px;background:var(--line);transition:background .3s}
+#v-test .steps i.on{background:var(--t2)}#v-test .steps i.ok{background:var(--t)}
+#v-test .steps i.no{background:repeating-linear-gradient(90deg,var(--t3) 0 3px,transparent 3px 6px)}
+#v-test .task{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:20px 0 24px}
+#v-test .task h2{font-size:clamp(22px,5.6vw,30px);line-height:1.28;font-weight:500;letter-spacing:-.02em;text-wrap:pretty}
+#v-test .note{min-height:48px;margin-bottom:14px;text-align:center;font-size:15px;line-height:24px;color:var(--t2);display:grid;align-content:center}
+#v-test .note b{color:var(--t);font-weight:600}
+#v-test .note a{display:inline-block;padding:10px 6px;margin:-10px -6px;color:var(--t2);transition:color .2s}
+#v-test .tape{position:relative;left:50%;width:100vw;height:132px;margin-left:-50vw;touch-action:none;cursor:grab;outline:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#v-test .tape.held{cursor:grabbing}#v-test .tape.off{cursor:default}
+#v-test .tape canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+/* дата из частей: шкала служит той, что горит */
+#v-test .whole{display:flex;justify-content:center;align-items:baseline;gap:.26em;font-size:clamp(40px,6.2vw,84px);line-height:1.1;font-weight:600;letter-spacing:-.05em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#v-test .whole button{color:var(--t3);letter-spacing:inherit;line-height:inherit;transition:color .25s,opacity .25s}
+#v-test .whole button.nil{opacity:.5}#v-test .whole button.on,#v-test .whole.done button{color:var(--t)}#v-test .whole.done button{cursor:default}
+/* ответы стоят на линии, как даты на ленте */
+#v-test .lineup{position:relative;margin:0 0 20px}
+#v-test .lineup::before{content:"";position:absolute;left:3.5px;top:12px;bottom:12px;width:1px;background:var(--line2)}
+#v-test .lineup li{position:relative}
+#v-test .lineup .it{display:grid;grid-template-columns:8px 1fr auto;gap:20px;align-items:center;width:100%;text-align:left;padding:13px 0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--t2);transition:color .2s,opacity .2s}
+#v-test .lineup .it>i{width:8px;height:8px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1px var(--t2);transition:background .2s,transform .35s var(--ease)}
+#v-test .lineup .it>small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--t3)}
+#v-test .lineup .good{color:var(--t)}#v-test .lineup .good>i{background:var(--t);transform:scale(1.5)}
+#v-test .lineup .bad{color:var(--t3);text-decoration:line-through;text-decoration-thickness:1px}
+#v-test .lineup .mute{opacity:.4}#v-test .lineup .it:disabled{cursor:default}
+#v-test .sort .it{font-size:17px;line-height:24px;font-weight:400;letter-spacing:-.01em;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--t)}
+#v-test .sort .it *{touch-action:none}
+#v-test .sort.done .it,#v-test .sort.done .it *{cursor:default;touch-action:pan-y pinch-zoom}
+#v-test .sort li.up{z-index:2}#v-test .sort li.up .it{cursor:grabbing}#v-test .sort li.up .it>i{background:var(--t);transform:scale(1.6)}
+#v-test .sort .it>span{transition:transform .3s var(--ease)}#v-test .sort li.up .it>span{transform:translateX(6px)}
+#v-test .sort li{transition:opacity .2s}#v-test .sort.held li:not(.up){opacity:.6}
+#v-test .sort b{display:block;font-weight:600;font-size:14px;line-height:20px}
+#v-test .write{position:relative;display:block;margin:0 0 16px}
+#v-test .write input{width:100%;height:96px;padding:0;color:var(--t);font:600 clamp(38px,5.6vw,72px)/1.1 Inter;letter-spacing:-.045em;outline:none;text-align:center;font-variant-numeric:tabular-nums;border-radius:0}
+#v-test .write input::placeholder{color:var(--t3);opacity:.45}
+#v-test .write::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line2)}
+
+/* рассказ и итог */
+#v-test .talk h2{font-size:clamp(23px,6vw,32px);line-height:1.25;font-weight:600;letter-spacing:-.025em;margin:6px 0 10px;text-wrap:pretty}
+#v-test .recall{margin:24px 0;position:relative}
+#v-test .recall::before{content:"";position:absolute;left:3.5px;top:20px;bottom:20px;width:1px;background:var(--line2)}
+#v-test .recall button{display:grid;grid-template-columns:8px 1fr;gap:16px;width:100%;text-align:left;padding:10px 0;font-size:15px;line-height:22px}
+#v-test .recall i{position:relative;width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1px var(--t2);transition:background .3s,transform .4s var(--ease)}
+#v-test .recall b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+#v-test .recall span span{display:block;color:var(--t2);transition:filter .5s var(--ease),opacity .5s}
+#v-test .recall button:not(.on) span span{filter:blur(6px);opacity:.5}
+#v-test .recall .on i{background:var(--t);transform:scale(1.15)}
+#v-test .more{display:flex;justify-content:center;gap:20px;padding:0 0 18px;margin-top:auto}#v-test .more .sub{padding:10px 8px}
+#v-test .go{z-index:1;position:sticky;bottom:calc(16px + env(safe-area-inset-bottom));margin-top:auto}#v-test .more+.go{margin-top:0}
+#v-test .go .btn:not(.solid){background:var(--bg)}
+#v-test .go::before{content:"";position:absolute;inset:-28px -20px -40px;z-index:-1;background:linear-gradient(rgb(var(--bgc)/0),var(--bg) 28px)}
+#v-test .sum{margin-top:6px;font-size:40px;line-height:48px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#v-test .res{margin:24px 0}
+#v-test .res a{display:grid;grid-template-columns:52px 1fr auto;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:20px}
+#v-test .res b{font-variant-numeric:tabular-nums}#v-test .res small{font-size:13px;color:var(--t3);white-space:nowrap}#v-test .res span{color:var(--t2);transition:color .2s}
+@media(hover:none){#v-test .lineup .it>small{display:none}}
+@media(hover:hover){
+  #v-test .side button:not(:disabled):hover,#v-test .sub:is(button,a):hover,#v-test .t-back:hover,#v-test .note a:hover,#v-test .res a:hover span{color:var(--t)}
+  #v-test .lineup button.it:not(:disabled):hover{color:var(--t)}#v-test .lineup button.it:not(:disabled):hover>i{background:var(--t);transform:scale(1.4)}
+}
+
+/* ---------- телефон: два шага ----------
+   Под кругом одно место: сначала название билета, потом «какие даты» и «с какой точностью». Круг при этом не сдвигается */
+@media not all and (min-width:900px) and (min-height:520px){
+  #v-test .home{min-height:0;grid-template:minmax(0,1fr) 92px auto/minmax(0,1fr);padding:var(--top) 0 calc(14px + env(safe-area-inset-bottom))}
+  #v-test .dial{grid-area:1/1}
+  #v-test .told{grid-area:2/1;height:auto;margin:0;padding:8px 24px 0;max-width:none;align-self:start}
+  #v-test .told .sub{display:none}
+  #v-test .told h3{font-size:16px;line-height:21px;margin:0;-webkit-line-clamp:4}
+  #v-test .told h3.long{font-size:14px;line-height:18px;margin-top:-6px;-webkit-line-clamp:5}
+  #v-test .whole{font-size:min(9.6vw,44px)}
+  #v-test .told.off{opacity:0}
+  #v-test .side.l,#v-test .side.r{grid-area:2/1;display:flex;justify-content:center;gap:4px;text-align:center}
+  #v-test .side.l{align-self:start}#v-test .side.r{align-self:end}
+  #v-test .side button{min-height:44px;padding:0 10px;font-size:15px}
+  #v-test .side.off{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(10px);transition:opacity .2s,transform .3s,visibility 0s .2s}
+  #v-test .acts{grid-area:3/1;padding:8px 20px 0;gap:2px}
+  #v-test .acts .btn{width:100%;max-width:360px}
+  #v-test .links{min-height:44px;gap:4px}#v-test .links .sub{min-height:44px;padding:0 12px}
+  #v-test .t-back{right:9px}
+  #v-test .lineup .it{font-size:20px}
+  #v-test .sort .it{font-size:15px;line-height:21px;padding:11px 0}
+  #v-test .sort:not(.done) .it>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  #v-test .told{transition:opacity .25s}
+}
+@media(max-width:899px) and (max-height:640px),(max-height:519px){#v-test .task{padding:14px 0}#v-test .tape{height:104px}#v-test .note{min-height:48px;margin-bottom:8px}#v-test .write input{height:72px}#v-test .lineup{margin-bottom:10px}#v-test .lineup .it{padding:8px 0}#v-test .sort .it{padding:7px 0}}
+/* телефон на боку: круг слева, остальное справа */
+@media(orientation:landscape) and (max-height:519px){
+  #v-test .home{grid-template:minmax(0,1fr) 92px auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);padding:0 calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left))}
+  #v-test .dial{grid-area:1/1/5/2}
+  #v-test .told,#v-test .side.l,#v-test .side.r{grid-area:2/2}#v-test .acts{grid-area:3/2}
+  #v-test .t:not(.home){max-width:none;padding:calc(var(--top) + 4px) calc(20px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
+  /* задание слева, ответ справа */
+  #v-test .quest{display:grid;grid-template:auto 1fr auto auto auto/minmax(0,1fr) minmax(0,1fr);column-gap:36px}
+  #v-test .quest .steps{grid-area:1/1/2/3}#v-test .quest .task{grid-area:2/1/6/2}#v-test .quest .task h2{font-size:22px}
+  #v-test .whole{grid-area:2/2;align-self:end;font-size:36px}#v-test .tape{grid-area:3/2;left:0;width:100%;margin:0;height:96px}
+  #v-test .lineup,#v-test .write{grid-area:2/2/4/3;align-self:center;margin:8px 0}
+  #v-test .lineup .it{padding:5px 0;font-size:18px;line-height:30px}#v-test .sort .it{font-size:14px;line-height:19px;padding:7px 0}
+  #v-test .quest .note{grid-area:4/2;margin:0 0 4px;min-height:40px;line-height:20px;font-size:14px}#v-test .quest>.btn{grid-area:5/2;min-height:46px}
+}
