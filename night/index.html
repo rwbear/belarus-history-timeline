@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Night progress</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#d8d8d8;overflow:hidden;font-family:ui-sans-serif,system-ui,"Segoe UI",sans-serif}
+main{height:100%;display:grid;place-items:center;cursor:none}
+svg{width:min(92vh,92vw);height:min(92vh,92vw)}
+path{fill:none;stroke-width:30;stroke:#1d1d1d;transition:stroke 1.6s ease}
+path.done{stroke:#c9c9c9}
+path.now{stroke:#c9c9c9;animation:b 4s ease-in-out infinite}
+.still path.now{animation:none;stroke:#555}
+@keyframes b{0%,100%{opacity:.18}50%{opacity:.85}}
+text{text-anchor:middle;fill:currentColor;font-variant-numeric:tabular-nums}
+#n{font-size:250px;font-weight:300}#t{font-size:46px;fill:#9a9a9a}#c{font-size:30px;fill:#777}
+</style><main><svg viewBox="0 0 1000 1000" role="img" aria-label="Night progress"><g id="r"></g><text id="n" x="500" y="550"></text><text id="t" x="500" y="655"></text><text id="c" x="500" y="725"></text></svg></main>
+<script>
+const P=['Animations','Structure','Marks','Editing and links','Tests','Menu','Accounts','Final check'],N=P.length,$=i=>document.getElementById(i);
+const pt=a=>[500+450*Math.sin(a),500-450*Math.cos(a)].join(' ');
+for(let i=0;i<N;i++){const g=.022,a=i/N*2*Math.PI+g,b=(i+1)/N*2*Math.PI-g,p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',`M${pt(a)}A450 450 0 0 1 ${pt(b)}`);$('r').append(p)}
+let s=JSON.parse(localStorage.night||'{"done":0,"at":0}');
+function draw(){const old=Date.now()-s.at>35*6e4,fin=s.done>=N;document.body.classList.toggle('still',old&&!fin);
+[...$('r').children].forEach((p,i)=>p.className.baseVal=i<s.done?'done':i===s.done?'now':'');
+$('n').textContent=s.done+'/'+N;$('t').textContent=fin?'Finished':P[s.done];
+$('c').textContent=s.at?(old&&!fin?'No update since ':'Updated ')+new Date(s.at).toTimeString().slice(0,5):''}
+const pull=async()=>{try{const d=await(await fetch('https://raw.githubusercontent.com/rwbear/belarus-history-timeline/night-status/s.json?z='+Date.now(),{cache:'no-store'})).json();if(d.at>=s.at){s=d;localStorage.night=JSON.stringify(s);draw()}}catch(e){}};
+pull();setInterval(pull,45000);
+draw();setInterval(draw,15000);
+let L;const lock=async()=>{try{L=await navigator.wakeLock.request('screen');window.awake=true}catch(e){window.awake=e.message}};lock();document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&lock());
+</script></html>
