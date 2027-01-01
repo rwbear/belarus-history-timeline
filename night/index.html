@@ -20,8 +20,8 @@ function draw(){const old=Date.now()-s.at>35*6e4,fin=s.done>=N;document.body.cla
 [...$('r').children].forEach((p,i)=>p.className.baseVal=i<s.done?'done':i===s.done?'now':'');
 $('n').textContent=s.done+'/'+N;$('t').textContent=fin?'Finished':P[s.done];
 $('c').textContent=s.at?(old&&!fin?'No update since ':'Updated ')+new Date(s.at).toTimeString().slice(0,5):''}
-const pull=async()=>{try{const d=await(await fetch('https://raw.githubusercontent.com/rwbear/belarus-history-timeline/night-status/s.json?z='+Date.now(),{cache:'no-store'})).json();if(d.at>=s.at){s=d;localStorage.night=JSON.stringify(s);draw()}}catch(e){}};
-pull();setInterval(pull,45000);
+const pull=async()=>{try{const d=await(await fetch('https://api.github.com/repos/rwbear/belarus-history-timeline/contents/s.json?ref=night-status',{cache:'no-cache',headers:{Accept:'application/vnd.github.raw+json'}})).json();if(d.at>=s.at){s=d;localStorage.night=JSON.stringify(s);draw()}}catch(e){}};
+pull();setInterval(pull,90000);
 draw();setInterval(draw,15000);
 let L;const lock=async()=>{try{L=await navigator.wakeLock.request('screen');window.awake=true}catch(e){window.awake=e.message}};lock();document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&lock());
 </script></html>
