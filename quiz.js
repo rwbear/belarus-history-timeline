@@ -34,7 +34,13 @@ const tab={get(){try{return JSON.parse(sessionStorage.getItem('bh.run'));}catch{
 const ids=l=>l.map(x=>Array.isArray(x)?x.map(id):id(x));
 const save=()=>tab.set({how:run.how,name:run.name,exact:S.exact,q:ids(run.q),i:run.i+(run.done?1:0),res:run.res.map(r=>r.ok?1:0),miss:ids(run.miss)});
 function resume(){
-  const r=tab.get();if(!r||!Array.isArray(r.q)||!r.q.length||!(r.how>=1&&r.how<=4)||!Array.isArray(r.res)||!Array.isArray(r.miss))return false;
+  const r=tab.get();if(r?.how===0){
+    const ok=Array.isArray(r.parts)&&r.parts.length&&r.parts.every(p=>Array.isArray(p)&&/^(p[1-7]|q([1-9]|[1-4]\d|5[0-4]))$/.test(p[0])&&Array.isArray(p[1])&&p[1].length)&&Array.isArray(r.res)&&r.res.length===r.i&&r.i<r.parts.length;
+    const parts=ok&&r.parts.map(([k,l])=>{const m=new Map(nodesOf(k).map(n=>[id(n),n]));return {k,l:l.map(i=>m.get(i))};});
+    if(!ok||parts.some(p=>p.l.some(n=>!n))){tab.set(null);return false;}
+    S.how=0;run={how:0,name:String(r.name),parts,i:r.i,res:r.res.map(x=>({ok:!!x?.ok}))};talk();return true;
+  }
+  if(!r||!Array.isArray(r.q)||!r.q.length||!(r.how>=1&&r.how<=4)||!Array.isArray(r.res)||!Array.isArray(r.miss))return false;
   const near=new Map(pool('all').map(n=>[id(n),n])),one=i=>near.get(i)||NODE.get(i),back=x=>Array.isArray(x)?x.map(one):one(x),q=r.q.map(back),miss=r.miss.map(back);
   if([...q.flat(),...miss].some(n=>!n)||r.res.length!==r.i||r.i>q.length||(r.how===4)!==Array.isArray(r.q[0])){tab.set(null);return false;}
   S.how=r.how;S.exact=r.exact!==false;run={how:r.how,name:String(r.name),q,i:r.i,res:r.res.map((ok,i)=>({ok:!!ok,it:q[i]})),miss,all:pool()};step();return true;
@@ -108,7 +114,7 @@ async function open(){
   me.q.hold();me.p.hold();S[S.src==='q'?'q':'era']=me[S.src].at;me.sync();const t=pool().length;if(!t||S.how===4&&t<2&&(!S.two||S.step))return;
   if(S.two&&!S.step){me.pulse();stepTo(1);return;}
   S.how=me.how.at;const n=Math.max(S.how===4?2:1,me.amount());const how=S.how;busy=true;await me.fire();if(w!==me){busy=false;return;}
-  S.how=how;keep();ray(me.beam());start(choose(n));
+  S.how=how;keep();ray(me.beam());how===0?tell(deal(n),name()):start(choose(n));
 }
 /* луч от указателя становится линией следующего экрана */
 function ray(b){
@@ -122,8 +128,8 @@ function ray(b){
 
 /* ---------- тест ---------- */
 /* сначала ошибки (не больше 4 из 10), затем новые главные даты, затем остальное */
-function choose(n){
-  const l=shuffle([...pool()]);if(n>=l.length)return l;const rank=x=>{const k=level(x);return k===1?0:k===0?(main(x)?1:2):k===2?1.5:3;};
+function choose(n,from=pool()){
+  const l=shuffle([...from]);if(n>=l.length)return l;const rank=x=>{const k=level(x);return k===1?0:k===0?(main(x)?1:2):k===2?1.5:3;};
   const top=l.sort((a,b)=>rank(a)-rank(b)),bad=top.filter(x=>level(x)===1).slice(0,Math.ceil(n*.4)),rest=top.filter(x=>!bad.includes(x));return shuffle([...bad,...rest.slice(0,n-bad.length)]);
 }
 const when=n=>{const s=n.date.split('/')[0].split('-').map(Number);return {y:s[0],m:n.date.includes('/')?0:s[1]||0,d:n.date.includes('/')?0:s[2]||0};};
@@ -132,11 +138,10 @@ const show=(a,ex=true)=>!ex||!a.m?String(a.y):a.d?`${a.d} ${MON[a.m-1]} ${a.y}`:
 const NOM=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const need=n=>{const a=when(n);return S.exact?a:{y:a.y,m:0,d:0};};
 function start(set){
-  const how=S.how;if(how===0){talk(set);return;}
-  let q=set;if(how===4){const l=[...set],k=l.length<6?1:Math.round(l.length/4);q=Array.from({length:k},(_,i)=>l.filter((_,j)=>j%k===i));}
+  const how=S.how;  let q=set;if(how===4){const l=[...set],k=l.length<6?1:Math.round(l.length/4);q=Array.from({length:k},(_,i)=>l.filter((_,j)=>j%k===i));}
   run={how,name:name(),q,i:0,res:[],miss:[],all:pool()};step();
 }
-const bar=()=>`<div class="steps">${run.q.map((_,i)=>`<i class="${i in run.res?(run.res[i].ok?'ok':'no'):i===run.i?'on':''}"></i>`).join('')}</div>`;
+const bar=(l=run.q)=>`<div class="steps">${l.map((_,i)=>`<i class="${i in run.res?(run.res[i].ok?'ok':'no'):i===run.i?'on':''}"></i>`).join('')}</div>`;
 const sub=n=>`${esc(A.SHORT[n.period-1])}${n.date.includes('/')?' · год начала':''}`;
 const BTN='<button type="button" class="btn solid" data-check>Ответить</button>';
 const frame=(top,mid,btn=BTN)=>`<button type="button" class="t-back" data-home>К выбору</button>${bar()}<div class="task">${top}</div>${mid}<div class="note" aria-live="polite"></div>${btn}`;
@@ -269,15 +274,39 @@ function finish(){
   run.again=()=>start(shuffle([...miss]));say('Итог');
 }
 
-/* 0. Рассказать: нравившийся вид, даты открываются по нажатию */
-function talk(set){
-  const ks=keysOf(),q=ks.length===1&&S.src==='q'?S.q+1:0,l=[...set].sort((a,b)=>sortKey(a)-sortKey(b));run=null;
-  put(`<p class="sub">${esc(name())}</p><h2>${esc(q?ticketName(q):ks.length>1?'Расскажите, что произошло в эти даты':Circle.ERA[S.era])}</h2><p class="sub">Расскажите вслух, затем откройте опорные даты и сверьтесь</p>
-    <ol class="recall">${l.map(n=>`<li><button type="button" data-open aria-label="${esc(full(n.date))}, открыть событие"><i></i><span><b>${esc(full(n.date))}</b><span aria-hidden="true">${esc(text(n))}</span></span></button></li>`).join('')}</ol>
-    <p class="more">${q?`<a class="sub" href="#/q/${q}">Полный ответ</a>`:''}<button type="button" class="sub" data-home>К выбору</button></p>
+/* 0. Рассказать: билеты идут по одному, у каждого свои опорные даты; вся история — по периодам */
+const partOf=k=>{const n=+k.slice(1);return k[0]==='q'?{q:n,name:`Билет ${n}`,note:'',title:ticketName(n)}:{q:0,name:`Период ${n}`,note:` · ${A.RANGE[n-1]}`,title:A.periods[n-1]};};
+/* выбранное количество делится между частями по их размеру, хотя бы одна дата есть у каждой */
+function deal(n){
+  const ks=keysOf(),all=n>=pool().length,l=(ks.includes('p0')?[1,2,3,4,5,6,7].map(i=>'p'+i):ks.sort((a,b)=>a[0].localeCompare(b[0])||a.slice(1)-b.slice(1))).map(k=>({k,l:nodesOf(k).filter(PICK[S.pick])})).filter(p=>p.l.length);
+  const sum=l.reduce((a,p)=>a+p.l.length,0),want=l.map(p=>n*p.l.length/sum),c=want.map(v=>Math.max(1,Math.floor(v)));
+  for(let left=n-c.reduce((a,b)=>a+b,0);left>0;left--){let m=-1;l.forEach((p,i)=>{if(c[i]<p.l.length&&(m<0||want[i]-c[i]>want[m]-c[m]))m=i;});if(m<0)break;c[m]++;}
+  return l.map((p,i)=>({k:p.k,l:all?p.l:choose(c[i],p.l)}));
+}
+function tell(parts,name){run={how:0,name,parts:parts.map(p=>({k:p.k,l:[...p.l].sort((a,b)=>sortKey(a)-sortKey(b))})),i:0,res:[]};talk();}
+function talk(){
+  const many=run.parts.length>1,part=run.parts[run.i];if(!part){outcome();return;}
+  const p=partOf(part.k);tab.set({how:0,name:run.name,parts:run.parts.map(x=>[x.k,ids(x.l)]),i:run.i,res:run.res});
+  put(`<button type="button" class="t-back" data-home>К выбору</button>${many?bar(run.parts):''}<p class="sub">${p.name}${esc(p.note)}</p><h2>${esc(p.title)}</h2>${run.i?'':'<p class="sub">Расскажите вслух, затем откройте опорные даты и сверьтесь</p>'}
+    <ol class="recall">${part.l.map(n=>`<li><button type="button" data-open aria-label="${esc(full(n.date))}, открыть событие"><i></i><span><b>${esc(full(n.date))}</b><span aria-hidden="true">${esc(text(n))}</span></span></button></li>`).join('')}</ol>
+    ${p.q?`<p class="more"><a class="sub" href="#/q/${p.q}">Полный ответ</a></p>`:''}
     <div class="go row"><button type="button" class="btn" data-mark="1">Повторить</button><button type="button" class="btn solid" data-mark="2">Рассказал</button></div>`,'talk',()=>{
-    if(land){const r=one('.recall').getBoundingClientRect(),z=page.querySelector('.go').getBoundingClientRect().top-8;land({x:r.left+3,y0:Math.min(r.top+20,z),y1:Math.min(r.bottom-20,z)});}busy=false;});
-  talk.q=q;say(name());
+    talk.t=performance.now();if(land){const r=one('.recall').getBoundingClientRect(),z=page.querySelector('.go').getBoundingClientRect().top-8;land({x:r.left+3,y0:Math.min(r.top+20,z),y1:Math.min(r.bottom-20,z)});}busy=false;});
+  say(many?`${p.name} · ${run.i+1} из ${run.parts.length}`:p.name);
+}
+function mark(v){
+  /* второе касание двойного нажатия не должно отметить следующий билет */
+  if(performance.now()-talk.t<350)return;talk.t=Infinity;
+  const q=partOf(run.parts[run.i].k).q;if(q)mem.setTicket(q,v);
+  if(run.parts.length===1){home(-1,q?q-1:-1);return;}
+  run.res[run.i]={ok:v===2};run.i++;talk();
+}
+function outcome(){
+  const l=run.parts,bad=l.filter((_,i)=>!run.res[i].ok),name=run.name;tab.set(null);
+  put(`<p class="sub">${esc(name)} · рассказать</p><p class="sum">${l.length-bad.length} из ${l.length}</p>
+    <ul class="res parts">${l.map((x,i)=>{const p=partOf(x.k),t=`<b>${p.name}</b><span>${esc(p.title)}</span><small>${run.res[i].ok?'рассказал':'повторить'}</small>`;return `<li>${p.q?`<a href="#/q/${p.q}">${t}</a>`:`<div>${t}</div>`}</li>`;}).join('')}</ul>
+    <div class="go row"><button type="button" class="btn solid" data-again>${bad.length?`Повторить: ${bad.length}`:'Ещё раз'}</button><button type="button" class="btn" data-home>К выбору</button></div>`,'end');
+  run.again=()=>tell(bad.length?bad:l,name);say('Итог');
 }
 
 page.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
@@ -292,7 +321,7 @@ page.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
   else if('home' in d)home(-1);
   else if('more' in d)start(choose(run.how===4?run.q.flat().length:run.q.length));
   else if('again' in d)run.again();
-  else if(d.mark){if(talk.q)mem.setTicket(talk.q,+d.mark);home(-1,talk.q?talk.q-1:-1);}
+  else if(d.mark)mark(+d.mark);
   else if(d.part)run.part(d.part);
   else if(d.four)run.four(d.four);
   else if('check' in d)run.check();

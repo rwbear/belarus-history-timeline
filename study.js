@@ -280,8 +280,9 @@ const onText=(el,x,y)=>[...el.childNodes].some(n=>{if(n.nodeType!==3||!n.data.tr
 const spare=e=>wide.matches&&e.button===0&&!e.target.closest('a,button,.wh-row,input,textarea,label,.panel,.rail,.search,.strip li,.dial:not(.idle),.tape,.sort')&&!onText(e.target,e.clientX,e.clientY);
 let sought=0;
 addEventListener('pointerdown',e=>{if(document.body.classList.contains('seeking'))sought=e.timeStamp;},{capture:true,passive:true});
-addEventListener('mousedown',e=>{if(e.detail>1&&spare(e))e.preventDefault();});
-addEventListener('dblclick',e=>{if(spare(e)&&e.timeStamp-sought>700)step(e.clientX<innerWidth/2?-1:1);});
+/* первое нажатие пришлось на кнопку, и экран под рукой сменился: это не жест смены раздела */
+let free=false;addEventListener('mousedown',e=>{if(e.detail<2)free=spare(e);else if(spare(e))e.preventDefault();},true);
+addEventListener('dblclick',e=>{if(free&&spare(e)&&e.timeStamp-sought>700)step(e.clientX<innerWidth/2?-1:1);});
 /* ---------- смахивание на телефоне ----------
    влево — следующий раздел, вправо — предыдущий, по кругу. Вслед за пальцем по экрану идёт мягкая волна:
    страница перед ней размывается и исчезает, а за ней уже открывается новая — со своей собственной анимацией */
