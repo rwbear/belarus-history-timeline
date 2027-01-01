@@ -18,7 +18,7 @@ function renderWheel(){
     groups:GROUPS.map(([name,a,b])=>({name,from:a-1,to:b-1})),
     busy:()=>!!sw?.on||A.held||!!ghost||!!shot,grab:()=>{sw=null;},stir:()=>homing?.hurry(),
     open:i=>{location.hash='#/q/'+(i+1);},
-    rest:i=>store.set('q',i+1),
+    rest:i=>{store.set('q',i+1);prepare(140);},
     /* подпись под названием показывает раздел, но не мелькает на ходу */
     pick:i=>{clearTimeout(named);named=setTimeout(()=>{if(view==='q'&&dest==='q'){const g=groupOf(wheel.at+1);if($('now').textContent!==g)A.caption(NAMES.q,g,1);}},90);}
   });
@@ -131,7 +131,6 @@ function nav(v,h,still){
   A.caption(NAMES[v],now,still?0:way||Math.sign(ORDER[v]-ORDER[was])||(v==='a'&&was==='a'?Math.sign(h[1]-curQ):v==='q'?-1:1)||1);
   brand.setAttribute('aria-label',`Внешняя политика Беларуси. Раздел: ${NAMES[v]}. Открыть следующий`);
 }
-const idle=window.requestIdleCallback||(f=>setTimeout(f,700));let idling=0;
 /* колесо, которое ещё гаснет поверх открытого ответа */
 let shot=null,ghost=null,homing=null,spark=null;const unit=v=>v<0?0:v>1?1:v;
 const bury=()=>{if(!ghost)return;const g=ghost;ghost=null;g.cancel();vq.classList.remove('leaving');shot?.an.clear();shot=null;vq.hidden=view!=='q';};
@@ -140,13 +139,16 @@ function show(v){
   if(v===view)return;
   if(view==='line')A.line.leave();
   if(view==='q')wheel.stop();
-  view=v;document.body.dataset.view=v;prepare();
+  view=v;document.body.dataset.view=v;prepare(1300);
   $('v-line').hidden=v!=='line';vq.hidden=v!=='q';va.hidden=v!=='a';vt.hidden=v!=='test';
+  /* закрытая страница остаётся в документе: для чтения с экрана её нет, и клавиатура телефона вместе с ней закрывается */
+  for(const e of [vq,va,vt])e.ariaHidden=e.hidden?'true':null;
+  const f=document.activeElement;if(f?.closest('main[hidden]'))f.blur();
   if(v==='line')A.line.back();
 }
 function apply(h){
   if(h[0]==='q'&&+h[1]>=1&&+h[1]<=54){
-    show('a');renderAnswer(+h[1]);scrollTo(0,0);
+    show('a');if(built!==+h[1])renderAnswer(+h[1]);built=0;scrollTo(0,0);
     const n=h[2]&&aNodes.find(n=>n.events.some(e=>e.id===h[2]));if(n)select([n.i],'link');
   }else if(h[0]==='q'){const from=view==='a'?curQ:0;renderWheel();show('q');wheel.fit();if(from)wheel.set(from-1);scrollTo(0,0);}
   else if(h[0]==='test'){
@@ -239,6 +241,7 @@ const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'li
 function route(){
   const h=location.hash.slice(2).split('/'),to=place(h),same=to===view&&to!=='a',first=!booted,still=first||calm.matches||swiped;
   if(first&&to==='line'&&h[0]!=='e')A.line.boot();
+  quiet=Math.max(quiet,performance.now()+1300);
   booted=true;swiped=false;nav(to,h,still);
   if(still||same){
     if(going){if(same&&view==='line')A.line.stay();unveil();}
@@ -286,8 +289,6 @@ addEventListener('dblclick',e=>{if(free&&spare(e)&&e.timeStamp-sought>700)step(e
 /* ---------- смахивание на телефоне ----------
    влево — следующий раздел, вправо — предыдущий, по кругу. Вслед за пальцем по экрану идёт мягкая волна:
    страница перед ней размывается и исчезает, а за ней уже открывается новая — со своей собственной анимацией */
-/* соседние разделы готовятся заранее, в свободную минуту: переход не ждёт раскладки */
-function prepare(){if(wide.matches||idling)return;idling=1;setTimeout(()=>idle(()=>{idling=0;if(sw||going)return prepare();if(view!=='line')A.line.ready();if(view!=='q')renderWheel();if(view!=='test')Quiz.prepare();}),500);}
 let sw=null,swR=0;
 /* начало хода легче, чем у пальца: волна входит в экран мягко, а к порогу её уже хорошо видно */
 const reachQ=s=>Math.max(0,Math.min(.94,s.dx*s.d/(innerWidth*.82)));
@@ -331,5 +332,35 @@ addEventListener('touchend',e=>{
 },{passive:true});
 addEventListener('touchcancel',()=>{if(sw?.on)release(false);sw=null;},{passive:true});
 
-route();
+/* ---------- заготовка ----------
+   Всё, что откроется следующим, собирается, раскладывается и один раз незаметно рисуется заранее: соседние разделы,
+   ответ на билет под указателем, свет и волна. Поэтому первое открытие ничем не отличается от повторного.
+   Работа разбита на короткие шаги и идёт только в паузах: пока экрана касаются, его листают или что-то движется, она ждёт */
+let quiet=0,fingers=0,prep=0,built=0;
+const ready=new Set();
+const stir=()=>{quiet=Math.max(quiet,performance.now()+180);};
+const resting=()=>!fingers&&performance.now()>quiet&&!sw&&!going&&!wave&&!homing&&!ghost&&(!wheel||wheel.still)&&!document.hidden&&$('search').hidden;
+const warm=el=>{el.classList.add('warm');let n=3;requestAnimationFrame(function f(){if(--n)requestAnimationFrame(f);else el.classList.remove('warm');});};
+const once=(k,f)=>!ready.has(k)&&(ready.add(k),f(),true);
+/* один шаг; false — всё готово */
+function chore(){
+  if(!wheel){renderWheel();return true;}
+  if(view!=='q')wheel.fit();
+  if(view!=='q'&&once('q',()=>warm(vq)))return true;
+  if(view!=='test'){if(Quiz.prepare())return true;if(once('dial',Quiz.warm)||once('test',()=>warm(vt)))return true;}
+  const q=wheel.at+1;
+  if(view!=='a'&&built!==q){renderAnswer(q);built=q;void va.offsetHeight;ready.delete('a');return true;}
+  if(view!=='a'&&once('a',()=>warm(va)))return true;
+  return once('light',Light.warm)||once('wave',Wipe.warm);
+}
+function prepare(wait=0){
+  if(wide.matches)return;quiet=Math.max(quiet,performance.now()+wait);
+  if(!prep)prep=setTimeout(function f(){prep=0;if(wide.matches)return;const on=!resting()||chore();if(on)prep=setTimeout(f,70);},70);
+}
+for(const t of ['touchstart','touchend','touchcancel'])addEventListener(t,e=>{fingers=e.touches.length;stir();},{capture:true,passive:true});
+for(const t of ['touchmove','scroll','wheel'])addEventListener(t,stir,{capture:true,passive:true});
+addEventListener('resize',()=>prepare(300));
+wide.addEventListener('change',()=>{ready.clear();prepare(300);});
+
+route();prepare(1100);
 })();

@@ -343,6 +343,8 @@ window.Quiz={
     if(w){cache.clear();told='';learned();w.sync();w.enter();}
     else if(!page.firstChild&&!resume())home(0);
   },
-  prepare(){if(!page.firstChild&&!tab.get())home(0);}
+  /* true — было что собирать */
+  prepare(){if(page.firstChild||tab.get())return false;home(0);return true;},
+  warm(){w?.warm();}
 };
 })();

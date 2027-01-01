@@ -464,9 +464,16 @@ a{color:inherit}
   .away .stage .node.near.in::after{opacity:0;transition:opacity .15s}
 }
 /* подготовка входа: свернуть без движения */
-.set .track *,.set .track *::before,.set .track *::after,.set .track>*{transition:none!important}
+/* правило называет части поимённо: общая звёздочка заставляла бы браузер пересчитывать всю ленту при каждом входе */
+.set .near,.set .near::before,.set .near::after,.set .near>button,.set .near>div,.set .near>.dot,.set .near>.st,.set .near .w,.set .near .d,.set .near .x,.set .near .m,.set .track>.panel{transition:none!important}
 /* уведённая лента не показывается, но её раскладка остаётся готовой: возврат не строит её заново */
 @supports (content-visibility:hidden){#v-line[hidden]{display:block!important;content-visibility:hidden}}
+/* телефон: закрытые разделы не разбираются, а ждут готовыми сбоку от экрана. Открыть такой раздел — значит просто
+   поставить его на место: раскладка уже есть, и стили внутри не меняются. .warm — незаметная репетиция, см. study.js */
+@media not all and (min-width:900px) and (min-height:520px){
+  #v-q[hidden],#v-a[hidden],#v-test[hidden]{display:block!important;position:fixed;inset:0;height:100lvh;overflow:hidden;z-index:-1;opacity:0;transform:translate3d(-200vw,0,0)}
+  #v-q.warm[hidden],#v-a.warm[hidden],#v-test.warm[hidden]{opacity:.001;transform:none}
+}
 /* низкое окно на компьютере: одна подсказка и меньший ход линии, чтобы тексты под ней не обрезались */
 @media (min-width:900px) and (min-height:520px) and (max-height:660px){
   .track,.axis{--sink:76px}

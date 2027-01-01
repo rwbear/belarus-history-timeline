@@ -31,11 +31,13 @@ function start(d){
     done,
     set(x){q=x;el.style.transform=at(x);},
     cover(v=0){const px=(FULL-q)*(W+E);run(FULL,Math.max(90,Math.min(260,px/Math.max(1.7,v))),'cubic-bezier(.3,.3,.7,.9)',shut);},
-    rush:shut,
+    rush:shut,drop:gone,
     /* один кадр на то, чтобы новая страница успела нарисоваться под закрытым экраном */
     reveal(){shut();requestAnimationFrame(()=>requestAnimationFrame(()=>{q=2-FULL;run(2,620,'cubic-bezier(.16,.5,.3,1)',gone);}));},
     back(){run(0,Math.max(140,q*420),'cubic-bezier(.3,.6,.3,1)',gone);}
   };
 }
-window.Wipe={start};
+/* репетиция: волна на два кадра встаёт у самого края, где она ещё полностью прозрачна */
+const warm=()=>{const w=start(1);w.set(.002);requestAnimationFrame(()=>requestAnimationFrame(()=>w.drop()));};
+window.Wipe={start,warm};
 })();

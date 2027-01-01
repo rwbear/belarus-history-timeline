@@ -844,8 +844,6 @@ A.line={
   caption(id){const n=id&&nodes.find(n=>n.events.some(e=>e.id===id));return n?`${n.year} · ${SHORT[n.period-1]}`:nowText;},
   /* Safari выгружает вкладки: место в ленте возвращаем после перезагрузки */
   get live(){return live;},enter,out,stay,
-  /* размеры ленты, пока она скрыта: первый переход к ней не ждёт раскладки */
-  ready(){if(wide.matches)return;measure();ready=true;if(document.body.dataset.view!=='line'){docH=P[N-1]+items[N-1].offsetHeight+112;maxP=Math.max(0,docH-VH);shores();dirty=true;}},
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
   leave(){undue();stop();chase.on=false;this.saved=pos();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
   back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}

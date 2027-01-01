@@ -9,10 +9,10 @@
 (()=>{
 const TAU=Math.PI*2,unit=v=>v<0?0:v>1?1:v,soft=v=>v*v*(3-2*v),out=v=>1-(1-v)**3;
 const BLOOM=[[46,.022],[28,.04],[16,.07],[8,.14],[3.5,.3],[0,1]];
-function run({x=0,y=0,w=innerWidth,h=160,ms,draw}){
+function run({x=0,y=0,w=innerWidth,h=160,ms,draw,unseen}){
   const big=w*h>420000,el=document.createElement('canvas'),dpr=Math.min(devicePixelRatio||1,big?1.5:2.5),g=el.getContext('2d');
   el.className='light';el.width=Math.ceil(w*dpr);el.height=Math.ceil(h*dpr);el.style.cssText=`left:${x}px;width:${w}px;height:${h}px;transform:translate3d(0,${y}px,0)`;
-  document.body.append(el);const rgb=getComputedStyle(el).color.match(/[\d.]+/g).slice(0,3),dark=+rgb[0]>128,ink=o=>`rgba(${rgb},${unit(o).toFixed(4)})`,k=dark?1:.62;
+  if(unseen)el.style.visibility='hidden';document.body.append(el);const rgb=getComputedStyle(el).color.match(/[\d.]+/g).slice(0,3),dark=+rgb[0]>128,ink=o=>`rgba(${rgb},${unit(o).toFixed(4)})`,k=dark?1:.62;
   let top=y;
   const pen={
     move(v){top=v;el.style.transform=`translate3d(0,${v.toFixed(2)}px,0)`;},
@@ -82,5 +82,7 @@ const enter=(ms,p,G,L)=>{
   G.locks.forEach((rs,i)=>{for(const r of rs){const t=unit((ms-L[i]+(G.hub?0:60))/(i===2?460:340)),o=Math.sin(Math.PI*Math.min(1,t*1.15+.08))*(t>0&&t<1);for(const d of i===2?[-1,1]:[G.d*(i?-1:1)]){const A=i===2?d*G.A*1.15*out(t):d*G.A*(2.2*t-1.1);p.ring(G.cx,G.cy,r,{o:o*(i===2?1:.7),at:polar(G,r,A),rad:i===2?190:230,w:i===2?1.8:1.2});}}});
   p.spot(G.x1+16,G.cy,80,.5*fall(ms,L[2],60,260));
 };
-window.Light={run,scene,enter,home};
+/* репетиция на невидимом холсте: первый настоящий луч не ждёт подготовки */
+const warm=()=>run({h:280,ms:40,unseen:true,draw(q,p){p.beam(20,innerWidth-20,90,{w:2,from:0});p.spot(90,90,50,.9);p.ring(-700,140,800,{at:[100,140]});}});
+window.Light={run,scene,enter,home,warm};
 })();

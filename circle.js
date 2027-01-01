@@ -135,12 +135,14 @@ window.Circle=(host,S,H)=>{
   const enter=()=>{if(calm())return;born=0;if(!S.step){T.enter(20,1050);D.enter(-2,1050);}else M.enter(2,700);const my=++births;play(900,q=>{if(my===births){born=q;draw();}});};let births=0;
   /* один ход на одно свойство: новый отменяет прежний с того места, где тот был */
   const ids={},tween=(key,get,set,to,ms)=>{const a=get(),my=ids[key]=(ids[key]||0)+1;return play(ms,q=>{if(my===ids[key]){set(a+(to-a)*q);draw();}});};
-  if(host.offsetWidth)enter();else born=1;
+  if(!host.closest('[hidden]'))enter();else born=1;
   return {q:T,p:D,how:M,enter,get shown(){return {shown,pres,away};},get n(){return C;},amount,get speed(){return S.src==='q'?Math.abs(T.v)/16:Math.abs(D.v)/5;},sync,draw,
     src(){tween('mix',()=>mix,v=>mix=v,S.src==='p'?1:0,300);},
     step(){if(!S.step){M.finish();}else M.enter(1.4,620);return tween('two',()=>two,v=>two=v,S.step?1:0,460);},
     async fire(){await play(200,q=>{ch=q;draw();});await play(140,q=>{pu=q;draw();});},
     rest(){ch=pu=0;draw();},
+    /* репетиция, пока круга не видно: те же фазы появления и разряда, что будут потом, и снова покой */
+    warm(){const off=()=>{cancelAnimationFrame(raf);raf=0;};for(const [b,x] of [[.3,0],[.7,.5],[1,0]]){off();born=b;ch=pu=x;paint();}off();draw();},
     async pulse(){await play(150,q=>{ch=q;draw();});play(260,q=>{ch=1-q;draw();});},
     beam(){const b=el.getBoundingClientRect(),e=S.step||S.src==='p'?r2:R;return {x:b.left+cx,y0:b.top+cy-e,y1:b.top+cy-rh};},
     flash(i){fq=i;play(900,q=>{fl=1-q;draw();});},

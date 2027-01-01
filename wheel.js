@@ -52,6 +52,7 @@ function mount(host,o){
   let discs=[];/* внутренние кольца, см. dials.js */
   let W=0,H=0,R=0,r=0,cx=0,cy=0,reach=0,roomy=false;
   const IN=46;let secs=[],tags=[],band=null;/* band — кольцо разделов: его радиусы */
+  let made='';
   function fit(){
     const w=innerWidth,h=innerHeight;if(w===W&&h===H)return;W=w;H=h;roomy=w>=900&&h>=520;
     const top=o.top?.()||0;
@@ -60,6 +61,8 @@ function mount(host,o){
     const half=Math.max(cy,h-cy);reach=Math.min(N/2-1,Math.ceil(Math.asin(Math.min(1,(half+50)/R))/RAD/PITCH));
     for(const [k,v] of Object.entries({'--R':R,'--cx':cx,'--cy':cy,'--in':IN}))host.style.setProperty(k,v+'px');
     host.classList.toggle('roomy',roomy);
+    /* сменилась только высота (панель Safari спряталась или вернулась): рисунок тот же, меняется лишь его место */
+    const key=[R,reach,roomy].join();if(!roomy&&key===made){shown='';paint(true);return;}made=key;
     body.innerHTML=`<svg width="1" height="1">${rim(R,r,PITCH,-reach-2,reach+2)}</svg>`;
     core.innerHTML='';discs=[];secs=[];tags=[];
     if(roomy){
@@ -226,7 +229,7 @@ function mount(host,o){
     else if(e.key==='Home'||e.key==='End'){e.preventDefault();go(e.key==='Home'?0:N-1);}
     else if(e.key==='Enter'||e.key===' '){e.preventDefault();o.open?.(aim!==null?mod(aim,N):now);}
   });
-  addEventListener('resize',()=>{if(!host.closest('[hidden]'))fit();else W=0;});
+  addEventListener('resize',()=>{if(!host.closest('[hidden]'))fit();});
   fit();
 
   return {
