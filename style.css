@@ -574,9 +574,9 @@ body[data-view=q] .veil-top{display:none}
 .wh-core text{transition:fill .4s}
 .wh-core text.on{fill:var(--t2)}
 .wh-core .disc .fine{transition:stroke .3s}
+.wh-core .disc.live,.wh-core .disc.live .fine{stroke:var(--t2);transition:none}
 .wh-core .disc.hot{stroke:var(--t3)}
 .wh-core .disc.hot .fine{stroke:var(--line2)}
-.wh-beam{position:absolute;height:2px;background:var(--t);transform-origin:0 50%;will-change:transform;pointer-events:none}
 .wh-slot.lit{background:var(--t);border-color:var(--t)}
 .hit .wh-row.on>b{color:var(--inv)}
 .wh-row>b{transition:color .12s}
@@ -594,4 +594,4 @@ body[data-view=q] .veil-top{display:none}
 /* возврат: ответ гаснет поверх уже живого колеса, линия дат уходит обратно в кольцо */
 #v-a.leaving{position:fixed;left:0;right:0;z-index:4;pointer-events:none}
 #v-a.leaving *{pointer-events:none}
-.ray{position:fixed;left:0;top:0;width:100%;height:2px;z-index:5;background:var(--t);transform-origin:0 50%;will-change:transform;pointer-events:none}
+.bolt{position:fixed;top:0;z-index:5;color:var(--t);pointer-events:none;will-change:transform}

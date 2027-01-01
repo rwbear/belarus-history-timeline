@@ -7,7 +7,7 @@
        busy()  true — палец занят другим жестом, колесо не трогать
      w.go(i)  докрутить   w.set(i)  поставить сразу   w.enter()  появиться с поворотом
      w.at  номер под указателем
-     w.fire()  имя раздела встаёт напротив номера, и от него к номеру бьёт луч
+     w.fire()  имя раздела встаёт напротив номера, и от него к номеру бьёт разряд (bolt.js)
      w.hold()  то же положение сразу, без движения   w.loose()  кольцо разделов возвращается к своим номерам
      w.rise()  темы проступают на своих местах, без поворота
    Устройство: обод с выемкой у каждой темы и подпружиненный указатель, который в неё падает.
@@ -82,9 +82,9 @@ function mount(host,o){
   const away=at=>{let d=mod(at-p,N);return d>N/2?d-N:d;};
   function rings(){
     const rot=-p*PITCH;
-    for(const d of discs)d.el.style.transform=`rotate(${mod(rot*d.m+(d===band?slip*PITCH:0),360).toFixed(3)}deg)`;
+    for(const d of discs)d.el.style.transform=`rotate(${mod(rot*d.m+(d===band?(slip+ent.ring)*PITCH:ent.disc),360).toFixed(3)}deg)`;
     for(const t of tags){
-      const d=away(t.at)+slip,on=Math.abs(d)<reach+1.5;if(on!==t.on){t.on=on;t.e.hidden=!on;}
+      const d=away(t.at)+slip+ent.ring,on=Math.abs(d)<reach+1.5;if(on!==t.on){t.on=on;t.e.hidden=!on;}
       if(on)t.e.style.transform=`rotate(${(d*PITCH).toFixed(3)}deg) translate3d(${t.q}px,0,0) ${t.name?'rotate(90deg) translate(-50%,-50%)':'translate(0,-50%)'}`;
     }
   }
@@ -96,18 +96,28 @@ function mount(host,o){
   /* ближайшее имя своего раздела */
   const mine=()=>secs.filter(t=>{const g=groups[t.g];return now>=g.from&&now<=g.to;}).reduce((a,b)=>Math.abs(away(b.at)+slip)<Math.abs(away(a.at)+slip)?b:a);
   function loose(ms=420){stuck=false;for(const t of secs)t.e.classList.remove('mid');slide(0,ms);}
+  /* ---- появление ----
+     Механизм просыпается изнутри наружу: загорается центр, доворачивается и встаёт внутренний диск, навстречу ему — кольцо разделов,
+     последним — обод с темами, и по его краю расходится заряд. Всё это добавки к настоящему положению, которое верно с первого кадра:
+     колесо можно тронуть когда угодно, остаток просто пройдёт быстрее */
+  const ent={rim:0,ring:0,disc:0,v:0,fan:99,on:null};
+  /* ход с жёсткой остановкой: быстро, чуть дальше зуба и назад в него; 1 — начало, 0 — на месте. Зуб встречается на x=.46 */
+  const gear=x=>x>=1?0:(1-x)**3*Math.cos(3.4*x);
+  function calmed(){const e=ent.on;ent.on=null;ent.rim=ent.ring=ent.disc=ent.v=0;ent.fan=99;if(e){for(const d of discs)d.el.classList.remove('live');cancelAnimationFrame(e.raf);e.bits.forEach(a=>{a.onfinish=null;a.end?a.end():a.cancel();});}}
+  /* разряд вдоль окружности колеса; A — угол, под которым она уходит за экран */
+  function sweep(q0,ms,draw){const A=Math.asin(Math.min(1,Math.max(cy,H-cy)/q0)),x=Math.max(0,cx+q0*Math.cos(A)-30);return Bolt.run({x,w:Math.max(40,cx+q0+30-x),h:H,ms,draw:(q,pen)=>draw(q,pen,A)});}
   let p=mod(o.start||0,N),v=0,now=-1,lo=0,hi=-1,shown='';
   function paint(force){
-    const c=Math.round(p),f=p-c,fast=soft(unit((Math.abs(v)-16)/26))*.85;
+    const P=p+ent.rim,c=Math.round(P),f=P-c,fast=soft(unit((Math.abs(v)+ent.v-16)/26))*.85;
     /* на остановке строка либо чёткая, либо размытая; переход между ними проходит на ходу */
     const a=c-reach-1,b=c+reach+1,far=Math.max(2.15,Math.floor(reach*.5)+.15);
     for(let i=lo;i<=hi;i++)if(i<a||i>b){const w=rows[mod(i,N)];if(w.on){w.on=false;w.e.hidden=true;}}
     for(let i=a;i<=b;i++){
-      const w=rows[mod(i,N)],d=i-p,m=Math.abs(d),deg=d*PITCH;
+      const w=rows[mod(i,N)],d=i-P,m=Math.abs(d),seen=soft(unit((ent.fan-m)/1.8)),deg=d*PITCH;
       if(!w.on){w.on=true;w.e.hidden=false;}
       w.e.style.transform=`rotate(${deg.toFixed(3)}deg)`;
-      const near=1-soft(unit(m)),end=1-soft(unit((m-reach*.45)/(reach*.62))),lit=(.2+.38*end+.42*near)*soft(unit((reach+.9-m)/1.6)),haze=Math.max(soft(unit((m-far)/.7)),fast*(1-near*.35));
-      const s=(lit*(1-haze)).toFixed(3),h=(lit*haze).toFixed(3),k=(near*near*(1-fast)).toFixed(3);
+      const near=1-soft(unit(m)),end=1-soft(unit((m-reach*.45)/(reach*.62))),lit=(.2+.38*end+.42*near)*soft(unit((reach+.9-m)/1.6))*seen,haze=Math.max(soft(unit((m-far)/.7)),fast*(1-near*.35));
+      const s=(lit*(1-haze)).toFixed(3),h=(lit*haze).toFixed(3),k=(near*near*(1-fast)*seen).toFixed(3);
       if(w.o!==s){w.o=s;w.s.style.opacity=s;}if(w.h!==h){w.h=h;w.b.style.opacity=h;}
       if(w.k0!==k){w.k0=k;w.k.style.opacity=k;}
       const q=Math.max(.3*lit/.58,lit).toFixed(3);if(w.q!==q){w.q=q;w.n.style.opacity=q;}
@@ -118,7 +128,7 @@ function mount(host,o){
     /* указатель идёт по краю обода: в выемке опущен, между выемками поднят */
     const gap=Math.abs(f)*PITCH*RAD*R,up=6*unit(gap/8);
     pawl.style.transform=`translateX(${up.toFixed(2)}px)`;
-    const i=mod(c,N);
+    const i=mod(Math.round(p),N);
     if(i!==now||force){
       const old=rows[now],cur=rows[i];old?.e.setAttribute('aria-selected','false');old?.e.classList.remove('on');cur.e.setAttribute('aria-selected','true');cur.e.classList.add('on');
       host.setAttribute('aria-activedescendant',cur.e.id);if(core.lastChild?.matches?.('.wh-hub'))core.lastChild.textContent=i+1;
@@ -130,7 +140,7 @@ function mount(host,o){
   /* ---- движение ---- */
   let raf=0,last=0,aim=null,stiff=0,held=null,idle=0;
   const K=42;
-  function run(){if(stuck)loose(320);o.stir?.();if(!raf){last=0;raf=requestAnimationFrame(tick);}}
+  function run(){if(stuck)loose(320);ent.on?.hurry();o.stir?.();if(!raf){last=0;raf=requestAnimationFrame(tick);}}
   function halt(){cancelAnimationFrame(raf);raf=0;}
   function tick(t){
     raf=0;const dt=last?Math.max(.001,Math.min(.12,(t-last)/1000)):1/60;last=t;let n=Math.max(1,Math.ceil(dt*480)),h=dt/n;
@@ -153,7 +163,7 @@ function mount(host,o){
   const angle=e=>Math.atan2(e.clientY-cy,Math.max(40,e.clientX-cx))/RAD/PITCH;
   function go(i,quick){
     let d=mod(i-(aim??p),N);if(d>N/2)d-=N;aim=Math.round((aim??p)+d);const far=Math.abs(aim-p);
-    if(calm.matches||quick){loose(0);p=mod(aim,N);v=0;aim=null;halt();lo=hi+1;rows.forEach(w=>{w.on=false;w.e.hidden=true;});paint();o.rest?.(now);return;}
+    if(calm.matches||quick){calmed();loose(0);p=mod(aim,N);v=0;aim=null;halt();lo=hi+1;rows.forEach(w=>{w.on=false;w.e.hidden=true;});paint();o.rest?.(now);return;}
     stiff=Math.max(6.5,24/Math.pow(Math.max(1,far),.42));run();
   }
   /* внутреннее кольцо берут за него самого: рука ведёт кольцо, а колесо идёт туда, куда его повернёт передача */
@@ -224,23 +234,32 @@ function mount(host,o){
   return {
     get at(){return now;},get held(){return !!held?.on;},fit,
     go,set:i=>go(i,true),
-    get still(){return !raf&&!held;},
-    /* луч: кольцо разделов доворачивается, имя загорается и отдаёт луч номеру; на большом экране сначала его зажигает центр.
-       Возвращает анимацию последнего отрезка и его место */
+    get still(){return !raf&&!held&&!ent.on;},
+    /* разряд: кольцо разделов доворачивается, имя загорается и бьёт током в номер; на большом экране ток приходит к имени из центра.
+       Возвращает анимацию разряда и место последнего отрезка */
     fire(){
-      const t=mine(),d=-away(t.at),ms=Math.abs(d-slip)<.02?0:150+Math.min(1,Math.abs(d-slip)/2)*110,y=cy,x0=cx+band.a,x1=cx+R-42,hub=core.querySelector('.wh-hub'),timers=[],bits=[];
-      const ray=(a,b,delay,duration,easing)=>{const e=tag('i','wh-beam',host);bits.push(e);e.style.cssText=`left:${a}px;top:${y-1}px;width:${b-a}px`;return e.animate([{transform:'scaleX(0)'},{transform:'none'}],{delay,duration,easing,fill:'both'});};
-      stuck=true;slide(d,ms);let at=ms*.8;const later=(f,w)=>timers.push(setTimeout(f,w));
-      if(hub){
-        hub.animate([{transform:'none'},{transform:'scale(.93)',offset:.35},{transform:'none'}],{delay:at,duration:320,easing:'ease-out'});
-        ray(cx+46,cx+band.b,at,150,'cubic-bezier(.5,0,.7,.6)');at+=140;
-      }
-      later(()=>t.e.classList.add('mid'),at-30);at+=40;
-      const an=ray(x0,x1,at,90,'cubic-bezier(.4,.2,.4,1)');later(()=>{slot.classList.add('lit');host.classList.add('hit');},at+65);
-      an.clear=()=>{timers.forEach(clearTimeout);bits.forEach(e=>e.remove());slot.classList.remove('lit');host.classList.remove('hit');loose(host.closest('[hidden]')?0:320);};
-      return {an,x0,x1,y,name:rows[now].s};
+      const t=mine(),d=-away(t.at),far=Math.abs(d-slip),turn=far<.02?0:110+Math.min(1,far/2)*70,y=cy,x0=cx+band.a,x1=cx+R-42,hub=core.querySelector('.wh-hub'),timers=[];
+      stuck=true;slide(d,turn);
+      /* A — удар из центра, B — имя, C — номер, D — конец */
+      const A=Math.max(hub?50:30,turn*.62),B=A+(hub?75:20),C=B+50,D=C+45,later=(f,w)=>timers.push(setTimeout(f,w)),hx=cx+50,hb=cx+(band.b||0);
+      const an=Bolt.run({y:y-75,h:150,w:Math.min(innerWidth,x1+40),ms:D,draw(q,pen){
+        const ms=q*D,a=unit((ms-A)/(B-A)),c=unit((ms-B)/(C-B));
+        if(hub){
+          /* заряд собирается вокруг центра к той стороне, откуда ударит */
+          const g=unit(ms/A),s=2.3*(1-g*.75),o=.9*(1-a);pen.arc(cx,y,57,-s-.5*(1-g),-.05,{amp:3,o,k:1.4});pen.arc(cx,y,57,s+.5*(1-g),.05,{amp:3,o,k:1.4});
+          if(a)pen.line(hx,hx+(hb-hx)*a,y,{amp:7,pin:a===1,k:1.3});
+        }else{
+          /* на телефоне он стекается по кромке кольца с двух сторон к имени */
+          const g=unit(ms/B),l=70*(1-g)/band.a,o=1-c;pen.arc(cx,y,band.a,-l-46*(1-g)/band.a,-l*.2,{amp:3,o,k:2});pen.arc(cx,y,band.a,l+46*(1-g)/band.a,l*.2,{amp:3,o,k:2});
+        }
+        if(c)pen.line(x0,x0+(x1-x0)*c,y,{amp:4,k:3});
+      }});
+      if(hub)hub.animate([{transform:'none'},{transform:'scale(.9)',offset:.45},{transform:'scale(1.06)',offset:.6},{transform:'none'}],{duration:A+150,easing:'ease-out'});
+      later(()=>t.e.classList.add('mid'),Math.max(0,B-50));later(()=>{slot.classList.add('lit');host.classList.add('hit');},C-8);
+      an.clear=()=>{timers.forEach(clearTimeout);an.end();slot.classList.remove('lit');host.classList.remove('hit');loose(host.closest('[hidden]')?0:320);};
+      return {an,x0:hub?hx:x0,x1,y,name:rows[now].s};
     },
-    hold(){const t=mine();stuck=true;slide(-away(t.at),0);t.e.classList.add('mid');return {x0:cx+band.a,x1:cx+R-42,y:cy,name:rows[now].s};},
+    hold(){calmed();const t=mine();stuck=true;slide(-away(t.at),0);t.e.classList.add('mid');return {x0:cx+band.a,x1:cx+R-42,y:cy,name:rows[now].s};},
     loose,
     /* темы проступают от выбранной к краям; название выбранной оживляет тот, кто позвал */
     rise(delay=0){
@@ -249,10 +268,40 @@ function mount(host,o){
       for(let i=lo;i<=hi;i++){const w=rows[mod(i,N)],m=Math.abs(i-Math.round(p));if(m)put(w.e,m*22,true);else{put(w.n,0);put(w.k,120);}}
       return out;
     },
-    stop(){halt();held=null;host.classList.remove('held');if(v||aim!==null||p!==now){aim=null;v=0;p=now;paint();}},
-    /* появление: колесо докручивается до своей темы */
-    enter(d=1){if(calm.matches)return;const to=now;p=to-3.2*d;aim=to;v=0;stiff=8;paint();run();
-      host.animate([{opacity:0},{opacity:1}],{duration:420,easing:'ease-out'});},
+    stop(){if(ent.on){calmed();paint();}halt();held=null;host.classList.remove('held');if(v||aim!==null||p!==now){aim=null;v=0;p=now;paint();}},
+    /* появление, см. ent. d — с какой стороны пришли: туда же крутится обод */
+    enter(d=1){
+      if(calm.matches)return;calmed();halt();held=null;v=0;aim=null;p=now;
+      const hub=core.querySelector('.wh-hub'),bits=[],add=(e,f,o)=>{const a=e.animate(f,{fill:'backwards',easing:'cubic-bezier(.2,.7,.2,1)',...o});bits.push(a);return a;};
+      /* начало и длительность хода каждой части */
+      const T=hub?{disc:[40,620],ring:[210,600],rim:[330,720],fan:[330,420]}:{ring:[0,620],rim:[50,760],fan:[40,420]},lock=([a,b])=>a+b*.46,L=lock(T.rim),end=Math.max(T.rim[0]+T.rim[1],L+440);
+      const me=ent.on={bits,raf:0,rate:1,hurry(){if(me.rate>1)return;me.rate=3;for(const a of bits)if(a.playState==='running')a.updatePlaybackRate(3);}};
+      let ms=0,last=0,was=null;o.pick?.(now);
+      const put=dt=>{
+        const at=([a,b])=>gear(unit((ms-a)/b));
+        ent.rim=-(hub?5:6.5)*d*at(T.rim);ent.ring=(hub?11:9)*d*at(T.ring);ent.disc=hub?-170*d*at(T.disc):0;
+        ent.v=was===null||!dt?30:Math.abs(ent.rim-was)/dt*1000;was=ent.rim;ent.fan=(reach+3)*soft(unit((ms-T.fan[0])/T.fan[1]));
+        if(ms>=end)calmed();if(!raf)paint();
+      };
+      put(0);
+      me.raf=requestAnimationFrame(function f(t){const dt=last?Math.min(50,t-last)*me.rate:0;last=t;ms+=dt;put(dt);if(ent.on===me)me.raf=requestAnimationFrame(f);});
+      if(hub){
+        add(hub,[{transform:'scale(.3)',opacity:0},{transform:'scale(1.1)',opacity:1,offset:.6},{transform:'none'}],{duration:300});
+        /* каждый замок отдаётся толчком: кольцо вспыхивает, когда встало */
+        for(const [e,[a,b],z] of [[discs[1].el,T.disc,.55],[discs[0].el,T.ring,.84]]){e.classList.add('live');add(e,[{opacity:0,scale:z},{opacity:1,offset:.4},{scale:1.012,offset:.88},{opacity:1,scale:1}],{delay:a,duration:b*.52}).onfinish=()=>e.classList.remove('live');}
+        bits.push(Bolt.run({x:cx-90,y:cy-90,w:180,h:180,ms:lock(T.ring),draw(q,pen){const o=Math.min(1,q*6)*(1-soft(unit((q-.55)/.45))),z=q*9*d;for(let i=0;i<3;i++)pen.arc(cx,cy,58+q*8,z+i*2.094,z+i*2.094+1.5,{amp:4,o,k:1.6});}}));
+      }else{
+        add(core,[{opacity:0,transform:'translate3d(-46px,0,0)'},{opacity:1,offset:.35},{opacity:1,transform:'none'}],{duration:420});
+        /* центр за краем экрана, поэтому ток приходит по кромке кольца разделов */
+        bits.push(sweep(band.a,420,(q,pen,A)=>{const h=A*(2.3*(1-(1-q)**2)-1.1),t=A*(2.3*unit((q-.25)/.75)**1.4-1.1);if(h>t+.01)pen.arc(cx,cy,band.a,d*t,d*h,{amp:5,o:1-soft(unit((q-.7)/.3)),k:1.3});}));
+      }
+      add(body,[{opacity:0,...(!hub&&{transform:'translate3d(-46px,0,0)'})},{opacity:1,...(!hub&&{transform:'none'})}],{delay:T.fan[0],duration:360});
+      add(slot,[{opacity:0,transform:'scale(1.7)'},{opacity:1,transform:'scale(.92)',offset:.6},{opacity:1,transform:'none'}],{delay:L-130,duration:260});
+      add(pawl,[{opacity:0,translate:'26px 0'},{opacity:1,translate:'0 0'}],{delay:L-110,duration:200});
+      /* последний замок: заряд расходится от номера по краю обода */
+      const arc=()=>sweep(R,430,(q,pen,A)=>{const h=A*1.08*(1-(1-q)**2),t=A*1.08*unit((q-.18)/.82)**1.5,o=1-soft(unit((q-.6)/.4));for(const s of [-1,1])pen.arc(cx,cy,R,s*(.02+t),s*(.03+h),{amp:5,o,k:1.2});});
+      const wait=add(slot,[{},{}],{duration:L-20});wait.onfinish=()=>{if(ent.on===me){const a=arc();bits.push(a);if(me.rate>1)a.updatePlaybackRate(3);}};
+    },
   };
 }
 window.Wheel={mount};
