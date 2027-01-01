@@ -333,7 +333,7 @@ function tide(p){
   const now=performance.now(),dt=Math.min(64,Math.max(1,now-lastT)),H=VH;
   p=Math.max(0,Math.min(Math.max(maxP,docH-innerHeight),p));
   let v=stride(p,now,dt,H);lastT=now;lastP2=p;
-  const [ra,rb]=rest_(now);
+  const [ra,rb]=mv?.soft?[0,0]:rest_(now);
   if(mv){if(mv.fly)v=Math.abs(mv.last-ra)*mv.fly/dt;mv.last=ra;if(now>mv.end){mv=null;Dy.fill(0);Hy.fill(0);}}
   pace+=(v-pace)*(1-Math.exp(-dt/(v>pace?45:95)));if(pace<.004)pace=0;
   const q=pace/H,fast=mv?.fly?unit((ra*mv.fly-10)/70):unit((q-.0021)/.0027);
@@ -345,7 +345,7 @@ function tide(p){
   const u=Math.max(fast,hold),far=H*.62,c=mv?.c,cy=c?c.y+c.by*GLIDE((now-mv.t)/c.T)+23:0;
   /* пока страница едет к дате, её части стоят не там, где думает браузер, — край считается здесь.
      На большой скорости тексты сложены, и вести их край нечему: браузер не тратит силы на невидимое */
-  const native=NATIVE&&!mv&&!calm.matches,rapid=q>.0042;let few=mv?N:rapid?3:10;
+  const native=NATIVE&&(!mv||mv.soft)&&!calm.matches,rapid=q>.0042;let few=mv?N:rapid?3:10;
   let wait=more;
   for(let k=n0;k<=n1;k++){
     if(!isNear[k])continue;
@@ -475,7 +475,48 @@ function part(from,by){
    Пути два и они сложены: прокрутка к дате и место под панель. Двигает только видеокарта,
    а tide в это время знает, где каждая дата на самом деле, и складывает её у краёв */
 let flips=[];
+/* раскрытие и сворачивание — одно движение на каждую дату: из того места, где её видно, прямо в новое.
+   Прокрутка и место под панель в нём уже сложены, поэтому дата не идёт сначала вверх, а потом вниз.
+   Так же и с ростом у краёв: вид меняется один раз и плавно, за время пути. Всё ведёт видеокарта:
+   от занятости страницы движение не зависит, а tide в это время считает, что лента уже на месте */
+const L0=new Float32Array(N),L1=new Float32Array(N),W0=new Float32Array(N),W1=new Float32Array(N).fill(1);
+const edge=(k,y)=>{const x=Math.min(unit((b0y-y)/(b0y-low[k])),unit((y-t1y)/(high[k]-t1y)));return 1-(1-x)*(1-x);};
+const MOVE=NATIVE?['transform',x=>`translateX(${x}px)`]:['translate',x=>`${x}px 0`],SIZE=NATIVE?['transform',(x,y=x)=>`scale(${x},${y})`]:['scale',(x,y=x)=>`${x} ${y}`];
+function looks(k,was){
+  const b=bit[k],a=L0[k],z=L1[k],o={duration:mv.T,fill:'backwards'};
+  const run=(el,f)=>{if(!el)return;const A=f(a),Z=f(z);flips.push(el.animate([{...A,offset:0},{...A,offset:W0[k],easing:'cubic-bezier(.35,0,.3,1)'},{...Z,offset:W1[k]},{...Z,offset:1}],o));};
+  if(kind[k]==='year')run(core[k],e=>{const m=Math.min(1,e*1.3);return {[SIZE[0]]:SIZE[1](.55+.45*m),opacity:unit(m*1.5-.1)};});
+  else{run(core[k],e=>({[MOVE[0]]:MOVE[1](-40*(1-e)),opacity:unit(e*1.35-.12)}));
+    if(k!==was&&!(cur&&k===cur.k)){run(b[1],e=>({[SIZE[0]]:SIZE[1](e,1)}));run(b[2],e=>({[SIZE[0]]:SIZE[1](.5+.5*e)}));}}
+}
+function settle(change,to,was){
+  const H=innerHeight,now=performance.now(),[ra,rb]=rest_(now),p0=pos(),again=!!mv&&ra>.02,q=again&&mv.soft?unit((now-mv.t)/mv.T):0;
+  const y0=new Float64Array(N);
+  for(let k=0;k<N;k++){y0[k]=P[k]-p0+Dy[k]*ra+Hy[k]*rb;
+    L0[k]=again&&mv.soft?L0[k]+(L1[k]-L0[k])*unit((q-W0[k])/Math.max(.01,W1[k]-W0[k])):k===was?1:isNear[k]&&!held[k]&&J[k]>=0?J[k]:edge(k,y0[k]+KNOB[k]);}
+  const o0=n0,o1=n1;flips.forEach(a=>a.cancel());flips=[];
+  change();const y=to();if(y!==null)scrollTo(0,y);
+  measure();const p=pos();lastP2=p;lastT=now;Hy.fill(0);
+  const ref=cur?cur.k:Math.max(0,was);let far=0;
+  for(let k=0;k<N;k++){Dy[k]=y0[k]-(P[k]-p);}
+  for(let k=o0;k<=o1;k++)if(k>=0&&y0[k]<H&&y0[k]>0)far=Math.max(far,Math.min(H,Math.abs(Dy[k])));
+  far=Math.max(far,Math.min(H,Math.abs(Dy[ref])));
+  const a=Math.max(0,Math.min(firstAfter(p-60),o0<0?N:o0)),b=Math.min(N-1,Math.max(lastBefore(p+H+60),o1));near(a,b);
+  const T=Math.min(620,400+far*.45),e=again?CATCH:GLIDE;
+  mv={t:now,T,T2:T,w:0,e,soft:1,end:now+T};
+  for(let k=0;k<N;k++){
+    const y1=P[k]-p,d=Dy[k],own=cur&&k===cur.k;L1[k]=own?1:edge(k,y1+KNOB[k]);W0[k]=0;W1[k]=1;
+    if(k<a||k>b)continue;const z=E[k]-P[k];if(Math.max(y1,y0[k])+z<-40||Math.min(y1,y0[k])>H+40)continue;
+    /* уходящая дата успевает скрыться до края, приходящая проявляется, когда уже вошла в экран */
+    if(Math.abs(d)>1){const u=x=>{let lo=0,hi=1;const g=unit((x-KNOB[k]-y0[k])/-d);for(let i=0;i<12;i++){const m=(lo+hi)/2;if(e(m)<g)lo=m;else hi=m;}return lo;};
+      if(L1[k]<L0[k])W1[k]=Math.max(.42,Math.min(1,u(d>0?t1y:b0y)));else if(L1[k]>L0[k])W0[k]=Math.min(.5,u(d>0?b0y:t1y));}
+    if(Math.abs(d)>.5)flips.push(items[k].animate([{translate:`0 ${d}px`},{translate:'0 0'}],{duration:T,easing:e.css}));
+    looks(k,was);
+  }
+  tide(p);
+}
 function flip(change,to,{n=-1,was=-1,fly=0}={}){
+  if(!fly){settle(change,to,was);return;}
   const H=innerHeight,now=performance.now(),[ra,rb]=rest_(now),p0=pos(),run=!!mv&&!mv.fly&&ra>.02,hOld=was>=0&&panelOf?panelOf.offsetHeight:0;
   const before=new Float64Array(N);for(let k=0;k<N;k++)before[k]=P[k]-p0+Dy[k]*ra+Hy[k]*rb;
   const o0=n0,o1=n1;
@@ -500,7 +541,7 @@ function flip(change,to,{n=-1,was=-1,fly=0}={}){
 let panelOf=null;
 /* панель выдвигается из-под своей даты: рамка и содержимое едут навстречу, край совпадает со следующей датой */
 function unroll(p,on){
-  const h=p.offsetHeight,o={duration:mv.T2,delay:mv.w,easing:GLIDE.css,fill:'both'},f=a=>on?a:a.reverse(),c=p.firstElementChild;
+  const h=p.offsetHeight,o={duration:mv.T2,delay:mv.w,easing:mv.e.css,fill:'both'},f=a=>on?a:a.reverse(),c=p.firstElementChild;
   p.style.overflow='hidden';
   const a=p.animate(f([{transform:`translateY(${-h}px)`},{transform:'translateY(0)'}]),o);
   const b=c.animate(f([{transform:`translateY(${h}px)`},{transform:'translateY(0)'}]),o);
