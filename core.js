@@ -106,6 +106,23 @@ A.swap=async(el,change,{x=0,y=8}={})=>{
     .forEach((c,i)=>A.move(c,{opacity:0,transform:`translate(${x}px,${y}px)`,filter:'blur(4px)'},{delay:i*28}));
   return true;};
 A.say=(el,text)=>{if(el.textContent===text)return;el.textContent=text;A.move(el,{opacity:0,transform:'translateY(7px)',filter:'blur(3px)'},{duration:320});};
+/* подпись под названием меняется целиком и одним движением: старая строка уходит, новая встаёт на её место.
+   Направление то же, что у перехода; прерванная смена продолжается с того места, где была */
+A.caption=(sec,now,dir)=>{
+  const cap=A.$('cap'),s=A.$('sec'),n=A.$('now'),whole=s.textContent!==sec;
+  if(!whole&&n.textContent===now)return;
+  const el=whole?cap:n;
+  if(dir&&!still()){
+    const c=getComputedStyle(el),at={opacity:c.opacity,transform:c.transform,filter:c.filter},old=el.cloneNode(true);
+    old.removeAttribute('id');old.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+    old.classList.add('old');old.setAttribute('aria-hidden','true');old.style.left=el.offsetLeft+'px';
+    (whole?cap.parentElement:cap).append(old);
+    el.getAnimations().forEach(a=>a.cancel());
+    old.animate([at,{opacity:0,transform:`translateY(${-dir*11}px)`,filter:'blur(4px)'}],{duration:200,easing:'cubic-bezier(.3,0,.7,.7)',fill:'forwards'}).onfinish=()=>old.remove();
+    s.textContent=sec;n.textContent=now;
+    el.animate([{opacity:0,transform:`translateY(${dir*13}px)`,filter:'blur(4px)'},{opacity:1,transform:'translateY(0)',filter:'blur(0)'}],{duration:520,delay:100,easing:EASE,fill:'backwards'});
+  }else{s.textContent=sec;n.textContent=now;}
+};
 /* белая подложка едет к выбранному пункту */
 A.glider=box=>{
   const a=box.querySelector('.on,[aria-pressed=true]');let g=box.querySelector('.glide');

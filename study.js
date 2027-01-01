@@ -297,9 +297,10 @@ const brand=$('brand');
 let view='line',booted=false;
 /* вкладка откликается сразу, не дожидаясь страницы */
 let dest='line';
-function nav(v){
-  dest=v;
-  say($('sec'),NAMES[v]);
+function nav(v,h,still){
+  const was=dest;dest=A.dest=v;
+  const now=v==='line'?A.line.caption(h[0]==='e'?h[1]:null):v==='a'?`${+h[1]} из 54`:v==='q'?'54 вопроса':'Проверка дат';
+  A.caption(NAMES[v],now,still?0:way||turned||Math.sign(ORDER[v]-ORDER[was])||(v==='a'&&was==='a'?Math.sign(h[1]-curQ):v==='q'?-1:1)||1);
   brand.setAttribute('aria-label',`Внешняя политика Беларуси. Раздел: ${NAMES[v]}. Открыть следующий`);
 }
 function show(v){
@@ -312,11 +313,11 @@ function show(v){
 }
 function apply(h){
   if(h[0]==='q'&&+h[1]>=1&&+h[1]<=54){
-    show('a');renderAnswer(+h[1]);scrollTo(0,0);$('now').textContent=`${+h[1]} из 54`;
+    show('a');renderAnswer(+h[1]);scrollTo(0,0);
     const n=h[2]&&aNodes.find(n=>n.events.some(e=>e.id===h[2]));if(n)select([n.i],'link');
-  }else if(h[0]==='q'){renderList();show('q');scrollTo(0,listY);$('now').textContent='54 вопроса';}
+  }else if(h[0]==='q'){renderList();show('q');scrollTo(0,listY);}
   else if(h[0]==='test'){
-    show('test');scrollTo(0,0);$('now').textContent='Проверка дат';
+    show('test');scrollTo(0,0);
     if(h[1]){cfg.sel=[h[1]];setup(false);try{history.replaceState(null,'','#/test');}catch{}}
     else if(!run)setup(false);
     const seg=vt.querySelector('.seg');if(seg)glider(seg);
@@ -351,7 +352,7 @@ const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'li
 function route(){
   const h=location.hash.slice(2).split('/'),to=place(h),same=to===view&&to!=='a',first=!booted,still=first||calm.matches||swiped;
   if(first&&to==='line'&&h[0]!=='e')A.line.boot();
-  booted=true;swiped=false;nav(to);
+  booted=true;swiped=false;nav(to,h,still);
   if(still||same){
     if(going){if(same&&view==='line')A.line.stay();lift();}
     apply(h);way=0;

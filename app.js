@@ -49,7 +49,7 @@ function stop(){cancelAnimationFrame(anim);anim=0;vel=0;gear=false;rush(0);if(fi
 let gear=false;
 function rush(v){
   const s=stage.clientWidth||innerWidth,k=gear?Math.min(1,Math.max(0,(Math.abs(v)/s-.0022)/.0085)):0,u=k*k*(3-2*k);
-  if(u===rushed)return;if((u>.1)!==(rushed>.1))main.classList.toggle('geared',u>.1);rushed=u;
+  if(u===rushed)return;rushed=u;
   spin.style.opacity=u;spin.style.transform=`translate(-50%,-50%) scale(${.9+.1*u})`;
 }
 /* маховик: чем дальше дата, тем дольше путь; разгон короткий, торможение длинное.
@@ -57,7 +57,7 @@ function rush(v){
 const sway=x=>1-Math.pow(1-x,4)*(1+4*x);
 function travel(to,{k=1,done}={}){
   const v0=anim?vel:0;cancelAnimationFrame(anim);anim=0;gear=false;if(fin){const f=fin;fin=null;f(false);}
-  target=null;to=Math.max(0,Math.min(maxPos(),to));fin=done||null;
+  target=null;to=heading=Math.max(0,Math.min(maxPos(),to));fin=done||null;
   const from=pos(),D=to-from,s=wide.matches?stage.clientWidth:innerHeight;
   const end=()=>{anim=0;vel=0;rush(0);const f=fin;fin=null;if(f)f(true);};
   if(calm.matches||Math.abs(D)<2){setPos(to);end();return;}
@@ -166,7 +166,7 @@ const kind=items.map(e=>e.classList[0]);
 items.forEach((el,k)=>{if(el.dataset.i)nodes[+el.dataset.i].k=k;});
 const yearK=years.map(e=>items.indexOf(e)),periodK=periodEls.map(e=>items.indexOf(e));
 const first=periods.map((_,i)=>nodes.findIndex(n=>n.period===i+1)),size=periods.map((_,i)=>nodes.filter(n=>n.period===i+1).length);
-let live=false,dirty=true,lo0=0,hi0=-1,lastP2=0,lastT=0,gap=0,wideNow=true,len=0,head=0,dT=0;
+let live=false,dirty=true,lastP2=0,lastT=0,gap=0,wideNow=true,len=0,head=0,dT=0;
 function measure(){
   dirty=false;wideNow=wide.matches;head=topH();maxP=maxPos();
   if(wideNow){len=stage.clientWidth;items.forEach((el,k)=>{P[k]=+el.dataset.x;E[k]=P[k]+KEEP[kind[k]];});}
@@ -178,85 +178,87 @@ const lastBefore=v=>{let a=-1,b=N-1;while(a<b){const m=(a+b+1)>>1;if(P[m]+off(m)
 const edges=p=>wideNow?[p+24,p+len-130]:[p+head+44,p+innerHeight-100];
 /* свёрнутое состояние есть только у дат рядом с экраном: остальные браузеру ничего не стоят.
    При раскрытой дате сдвигаются тоже только они */
-let n0=0,n1=-1,lv=0;
+let n0=0,n1=-1;
 const shift=k=>{const t=wideNow&&cur&&k>cur.k?gap+'px 0':'',s=items[k].style;if(s.translate!==t)s.translate=t;};
-const isNear=new Uint8Array(N),rank=items.map(()=>0);
-const gone=k=>wideNow&&lv>0&&rank[k]>0&&rank[k]<=lv&&!(gear&&rank[k]===3&&items[k].classList.contains('down'));
+const isNear=new Uint8Array(N),isIn=new Uint8Array(N);
+function set(k,on){
+  if(isIn[k]===on)return;isIn[k]=on;
+  if(on)items[k].classList.add('in');else{items[k].classList.remove('in');items[k].style.removeProperty('--d');}
+}
 function near(a,b){
-  for(let k=n0;k<=n1;k++)if((k<a||k>b)&&isNear[k]){isNear[k]=0;items[k].classList.remove('near','slide');items[k].style.translate='';}
-  /* на скорости пропущенные даты даже не готовятся */
-  for(let k=a;k<=b;k++)if(!isNear[k]&&!gone(k)){isNear[k]=1;items[k].classList.add('near');if(gap)shift(k);}
+  for(let k=n0;k<=n1;k++)if((k<a||k>b)&&isNear[k]){isNear[k]=0;set(k,0);items[k].classList.remove('near','slide');items[k].style.translate='';}
+  for(let k=a;k<=b;k++)if(!isNear[k]){isNear[k]=1;if(ring<1&&kind[k]==='year')set(k,1);items[k].classList.add('near');if(gap)shift(k);}
   n0=a;n1=b;
 }
 const around=(p,a,b)=>{const m=(wideNow?len:innerHeight)*1.5;
   /* окно двигается рывками, а не на каждом кадре */
   if(n1<0||n0>a||n1<b||(n0>0&&E[n0]+off(n0)>p-m*.5)||(n1<N-1&&P[n1]+off(n1)<p+m*1.1)||n1-n0>(b-a+8)*7)near(Math.min(a,firstAfter(p-m)),Math.max(b,lastBefore(p+m*1.67)));};
-function put(a,b){
-  for(let k=lo0;k<=hi0;k++)if(k<a||k>b){items[k].classList.remove('in');items[k].style.removeProperty('--d');}
-  for(let k=a;k<=b;k++)if(k<lo0||k>hi0)items[k].classList.add('in');
-  lo0=a;hi0=b;
-}
+function put(a,b){for(let k=n0;k<=n1;k++)set(k,k>=a&&k<=b||items[k]===cur?.el?1:0);}
 /* ---------- скорость ----------
-   Чем быстрее крутится лента, тем меньше дат успевает поймать глаз: сначала пропадает каждая четвёртая,
-   потом каждая вторая, на полном ходу остаётся одна из четырёх. При торможении они возвращаются в обратном порядке.
-   На скорости даты не сворачиваются и не вырастают: всё, что попало на экран, уже нарисовано */
-els.forEach((el,i)=>{const r=[0,2,3,1,2,0,1,3][i%8];if(r){el.classList.add('r'+r);rank[items.indexOf(el)]=r;}});
-let nowT=0,pace=0,free=false,restT=0;
+   Одно правило для любого движения: колеса, протяжки, шкалы, поиска и пальца.
+   Разогналась — даты втягиваются в линию от краёв экрана к середине, на линии остаются точки и годы.
+   Замедлилась — вырастают обратно кругом от места остановки. ring — насколько круг раскрыт (0…1);
+   его можно развернуть в любой момент, поэтому рывки туда-сюда не дают скачков.
+   Между порогами есть зазор: на границе скорости ничего не мигает */
+let ring=1,spun=false,F=0,pace=0,dirn=1,b0=0,b1=-1,frozen=false,nowT=0,heading=0,finY=0;
 const span=()=>wideNow?len:innerHeight;
-const window_=(p,k,l=k,r=k)=>{const s=span(),a=firstAfter(p-s*l),b=lastBefore(p+s*(1+r));put(a,b);near(a,b);};
-function thin(p,q){
+const mid=()=>wideNow?len*.5:head+(innerHeight-100-head)*.46;
+const at_=k=>P[k]+off(k)+(wideNow?0:Math.min(90,E[k]-P[k])*.5);
+/* где лента остановится: у полёта цель известна, у инерции она считается по скорости */
+function focus(p,v){
   const s=span();
-  const c=wideNow?[.0045,.011,.022]:[.003,.0065,.015];let n=lv;
-  while(n<3&&q>c[n])n++;while(n>0&&q<c[n-1]*.65)n--;
-  if(calm.matches||(cur&&wideNow))n=0;if(n===lv)return;
-  /* плавно меняются только даты у экрана, остальные переключаются без анимации */
-  if(free)window_(p,.5);
-  if(lv)main.classList.remove('v'+lv);if(n)main.classList.add('v'+n);
-  const a=firstAfter(p-s*.1),b=lastBefore(p+s*1.1),old=lv;lv=n;near(n0,n1);
-  for(let r=n+1;r<=old;r++)for(let k=a;k<=b;k++)if(items[k].classList.contains('r'+r))items[k].animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
+  if(!anim&&drag&&dragged)return p+drag.at;
+  if(!anim&&finY)return p+finY;
+  const d=anim?(chase.on?goal:heading)-p:target!==null?target-p:dirn*v*350;
+  return p+mid()+Math.max(-s*.3,Math.min(s*.3,d));
 }
-/* пауза между кадрами бывает и на ходу: пока лента едет сама, это не остановка */
-function rested(){if(anim&&Math.abs(vel)>.05)restT=setTimeout(rested,110);else land();}
-/* остановка: всё, что видно, остаётся на месте */
-function land(){
-  clearTimeout(restT);restT=0;pace=0;if(!live||!(free||lv))return;
-  const p=pos();thin(p,0);if(free){window_(p,.6);free=false;}
-  lastP2=p;lastT=performance.now();queue();
-}
+function calmDown(){ring=1;spun=false;pace=0;b1=-1;main.classList.remove('spun');lastP2=pos();lastT=performance.now();}
 function grow(p){
+  if(frozen)return;
   const now=performance.now(),dt=now-lastT,by=p-lastP2,s=span(),leap=!anim&&Math.abs(by)>s*1.2;
   /* на ходу скорость известна точно; длинный кадр не должен выглядеть как остановка */
   const v=anim?Math.abs(vel):dt>0&&dt<250&&!leap?Math.abs(by)/dt:0;
-  lastT=now;lastP2=p;
-  pace=leap||(!anim&&dt>=250)?v:Math.max(v,pace*Math.exp(-dt/110));
-  const q=pace/s,was=free;free=!leap&&q>(wideNow?.004:.0015)*(free?.6:1);
-  if(free&&!was)window_(p,.6);
-  thin(p,q);
-  if(free||lv){clearTimeout(restT);restT=setTimeout(rested,110);}
-  if(free){
-    /* на компьютере даты готовятся с запасом впереди, а позади сразу отпускаются */
-    if(wideNow&&(by<0?n0>0&&E[n0]>p-s*.6:n1<N-1&&P[n1]<p+s*1.6))window_(p,0,by<0?1.5:.3,by<0?.3:1.5);
-    return;
+  lastT=now;lastP2=p;if(by)dirn=by>0?1:-1;
+  pace=leap?0:Math.max(v,pace*Math.exp(-dt/60));
+  const q=cur&&wideNow?0:pace/s;/* раскрытая дата на компьютере и так прячет тексты */
+  if(!calm.matches){
+    if(!spun&&q>(gear?.0018:wideNow?.0019:.0019)){spun=true;if(ring===1){ring=.999;main.classList.add('spun');for(let k=n0;k<=n1;k++)if(kind[k]==='year')set(k,1);}}
+    else if(spun&&q<(wideNow?.0009:.001)){spun=false;F=focus(p,v);}
   }
-  if(was){window_(p,.6);return;}
-  /* чем быстрее листают, тем раньше растут даты: пустых мест не видно */
+  if(ring<1){
+    /* на самой большой скорости точек уже не разобрать: остаются линия и годы */
+    if(q<.012)around(p,firstAfter(p),lastBefore(p+s));
+    const d=Math.min(50,dt);
+    if(spun){
+      ring=Math.max(0,ring-d/170);const c=p+mid(),D=s*.62*ring;
+      for(let k=n0;k<=n1;k++)if(isIn[k]&&kind[k]!=='year'&&items[k]!==cur?.el&&Math.abs(at_(k)-c)>=D)set(k,0);
+    }else{
+      ring=Math.min(1,ring+d/430);
+      const [L,R]=edges(p),D=(Math.max(F-L,R-F)+s*.15)*(1-(1-ring)*(1-ring));
+      for(let k=n0;k<=n1;k++)if(!isIn[k]&&P[k]+off(k)<R&&E[k]+off(k)>L&&Math.abs(at_(k)-F)<=D)set(k,1);
+      if(ring===1){main.classList.remove('spun');b0=firstAfter(L);b1=lastBefore(R);}
+    }
+    if(ring<1){queue();return;}
+  }
+  /* обычное чтение: даты растут у одного края и уходят у другого; чем быстрее листают, тем раньше растут */
   const lead=wideNow?Math.min(len,v*180):Math.min(s*1.2,pace*(140+420*Math.min(1,q/.0015))),[L,R]=edges(p);
   let a=firstAfter(L-(by<0||!wideNow?lead:0)),b=lastBefore(R+(by>0||!wideNow?lead:0));
-  if(by>=0&&hi0>=a)b=Math.max(b,hi0);
-  if(by<=0&&hi0>=0&&lo0<=b)a=Math.min(a,lo0);
-  around(p,a,b);put(a,b);
+  if(by>=0&&b1>=a)b=Math.max(b,b1);
+  if(by<=0&&b1>=0&&b0<=b)a=Math.min(a,b0);
+  b0=a;b1=b;around(p,a,b);put(a,b);
+  if(pace>.05)queue();
 }
 /* кривая рисования линии и обратная к ней: дата растёт, когда до неё дошла линия */
 const DRAW=1000,bez=(t,a,b)=>3*(1-t)*(1-t)*t*a+3*(1-t)*t*t*b+t*t*t;
 const reach=y=>{let a=0,b=1;for(let i=0;i<14;i++){const m=(a+b)/2;if(bez(m,.1,1)<y)a=m;else b=m;}return bez(a,.45,.25);};
-const calmDelays=()=>{clearTimeout(dT);dT=0;for(let k=lo0;k<=hi0;k++)items[k].style.removeProperty('--d');};
+const calmDelays=()=>{clearTimeout(dT);dT=0;for(let k=n0;k<=n1;k++)items[k].style.removeProperty('--d');};
 /* что сделать, когда лента появится */
 let after=null;
 function enter(quick){
-  live=true;main.classList.remove('away');
+  live=true;frozen=false;main.classList.remove('away');
   if(dirty||wideNow!==wide.matches)measure();
   const p=pos(),[L,R]=edges(p),a=firstAfter(L),b=lastBefore(R),span=wideNow?len:innerHeight;
-  lastP2=p;lastT=performance.now();
+  calmDown();b0=a;b1=b;
   main.classList.add('set');around(p,a,b);axis.classList.add('bare');rail.classList.add('bare');void axis.offsetWidth;
   if(!quick&&!calm.matches){
     for(let k=a;k<=b;k++){const f=Math.min(1,Math.max(0,(P[k]+off(k)-p)/span));items[k].style.setProperty('--d',Math.round(DRAW*reach(f))+'ms');}
@@ -267,12 +269,12 @@ function enter(quick){
 }
 /* уход: даты прячутся в линию, линия стирается вслед за ними */
 function out(){
-  land();
+  frozen=true;
   clearTimeout(dT);dT=0;const p=pos(),span=wideNow?len:innerHeight;
-  for(let k=lo0;k<=hi0;k++)items[k].style.setProperty('--d',Math.round(80*Math.min(1,Math.max(0,(P[k]+off(k)-p)/span)))+'ms');
+  for(let k=n0;k<=n1;k++)if(isIn[k])items[k].style.setProperty('--d',Math.round(80*Math.min(1,Math.max(0,(P[k]+off(k)-p)/span)))+'ms');
   main.classList.add('away');return 270;
 }
-function stay(){calmDelays();main.classList.remove('away');}
+function stay(){frozen=false;queue();calmDelays();main.classList.remove('away');}
 new ResizeObserver(()=>{dirty=true;if(live)queue();}).observe(track);
 
 /* где мы */
@@ -298,7 +300,7 @@ function update(){
   const n=nodes[k],at=n.period-1;
   const text=`${n.year} · ${SHORT[at]}`;/* на полном ходу подпись меняется реже: каждый кадр её всё равно не прочесть */
   const t1=performance.now();
-  if((!free||t1-nowT>130)&&(text!==nowText||$('now').textContent!==text)){$('now').textContent=nowText=text;nowT=t1;}
+  if((ring===1||t1-nowT>130)&&A.dest==='line'&&(text!==nowText||$('now').textContent!==text)){$('now').textContent=nowText=text;nowT=t1;}
   if(rushed&&spin.textContent!==''+n.year)spin.textContent=n.year;
   const m=cur?P[cur.k]:mark,fill=p>=maxP-2&&!cur&&at===periods.length-1?1:clamp((m-S(at))/(S(at+1)-S(at)));
   atNow=at;frac=fill;
@@ -325,9 +327,14 @@ stage.addEventListener('wheel',e=>{
     stage.scrollLeft=c+Math.sign(diff)*Math.max(1,Math.abs(diff)*.22);wr=requestAnimationFrame(f);};wr=requestAnimationFrame(f);}
 },{passive:false});
 let drag=null,dragged=false;
-stage.addEventListener('pointerdown',e=>{dragged=false;if(wide.matches&&e.pointerType==='mouse'&&e.button===0&&!e.target.closest('.panel')){drag={x:e.clientX,s:stage.scrollLeft};target=null;}});
-addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>5){dragged=true;stage.classList.add('drag');}if(dragged)stage.scrollLeft=drag.s-dx;});
+stage.addEventListener('pointerdown',e=>{dragged=false;if(wide.matches&&e.pointerType==='mouse'&&e.button===0&&!e.target.closest('.panel')){drag={x:e.clientX,at:e.clientX,s:stage.scrollLeft};target=null;}});
+addEventListener('pointermove',e=>{if(!drag)return;const dx=(drag.at=e.clientX)-drag.x;if(Math.abs(dx)>5){dragged=true;stage.classList.add('drag');}if(dragged)stage.scrollLeft=drag.s-dx;});
 addEventListener('pointerup',()=>{drag=null;stage.classList.remove('drag');});
+
+/* палец на экране: даты вырастают из-под него */
+addEventListener('touchstart',e=>{finY=e.touches[0].clientY;},{passive:true});
+addEventListener('touchmove',e=>{finY=e.touches[0].clientY;},{passive:true});
+['touchend','touchcancel'].forEach(t=>addEventListener(t,()=>{finY=0;},{passive:true}));
 
 /* раскрытие даты прямо в ленте */
 let cur=null,panel=null;
@@ -344,20 +351,43 @@ function part(from,by){
   gap=from===null?0:by;calmDelays();
   for(let k=n0;k<=n1;k++){items[k].classList.add('slide');shift(k);}
 }
-/* телефон: место под панель появляется сразу, а даты ниже съезжают к нему одним движением */
-function unroll(k,p,on){
-  if(calm.matches)return null;
-  const h=p.offsetHeight,o={duration:on?460:360,easing:A.EASE};
-  for(let i=k+1;i<=n1;i++)items[i].animate([{translate:`0 ${on?-h:h}px`},{translate:'0 0'}],o);
-  const a=[{clipPath:'inset(0 0 100% 0)',opacity:0},{clipPath:'inset(0 0 0 0)',opacity:1}];
-  return p.animate(on?a:a.reverse(),{...o,fill:on?'none':'forwards'});
+/* телефон: страница сразу встаёт на новое место, а всё видимое доезжает до него одним движением.
+   На каждом кадре ничего не прокручивается и не раскладывается: двигает только видеокарта,
+   и палец может перехватить ленту в любой момент */
+let flips=[];
+const tell=(el,from,o)=>{const a=el.animate(from,o);flips.push(a);return a;};
+function flip(change,to){
+  const H=innerHeight,was=new Map();
+  for(let k=n0;k<=n1;k++)was.set(k,items[k].getBoundingClientRect().top);
+  flips.forEach(a=>a.cancel());flips=[];
+  change();
+  const y=to();if(y!==null)scrollTo(0,y);
+  measure();lastP2=pos();lastT=performance.now();if(ring===1)grow(lastP2);
+  const o={duration:500,easing:A.EASE},p=pos(),now=[];
+  was.forEach((t,k)=>{const n=P[k]-p,h=E[k]-P[k];if(Math.abs(t-n)>.5&&(t<H&&t+h>0||n<H&&n+h>0))now.push([k,t-n]);});
+  /* появившиеся в окне идут вместе с соседом, которого уже двигают */
+  now.forEach(([k,d])=>tell(items[k],[{translate:`0 ${d}px`},{translate:'0 0'}],o));
+}
+/* панель выдвигается из-под своей даты: рамка и содержимое едут навстречу, край совпадает со следующей датой */
+function unroll(p,on){
+  const h=p.offsetHeight,o={duration:500,easing:A.EASE,fill:on?'none':'forwards'},f=a=>on?a:a.reverse(),c=p.firstElementChild;
+  p.style.overflow='hidden';
+  const a=p.animate(f([{transform:`translateY(${-h}px)`},{transform:'translateY(0)'}]),o);
+  c.animate(f([{transform:`translateY(${h}px)`},{transform:'translateY(0)'}]),o);
+  c.animate(on?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:on?360:260,easing:'ease-out',fill:on?'none':'forwards'});
+  a.onfinish=()=>{if(on)p.style.overflow='';else p.remove();};
+}
+/* закрытая панель больше не занимает места и сворачивается поверх */
+function shed(p){
+  p.style.cssText=`position:absolute;left:0;right:0;top:${p.offsetTop}px;pointer-events:none`;
+  unroll(p,false);
 }
 function open(i,instant){
   const n=nodes[i];if(!n)return;
-  land();if(sk)endSearch();
-  const same=cur===n,prevTop=n.el.getBoundingClientRect().top;
+  if(sk)endSearch();
+  const soft=!wide.matches&&!instant&&!calm.matches;if(soft){stop();chase.on=false;if(dirty||wideNow)measure();}
   if(cur){cur.el.classList.remove('sel');cur.el.firstElementChild.setAttribute('aria-expanded','false');}
-  if(panel){panel.remove();panel=null;}
+  const old=panel;if(old&&!soft)old.remove();panel=null;
   cur=n;n.el.classList.add('sel');n.el.firstElementChild.setAttribute('aria-expanded','true');
   panel=document.createElement(wide.matches?'li':'div');
   panel.className='panel';panel.innerHTML=content(n);
@@ -371,11 +401,10 @@ function open(i,instant){
     void panel.offsetWidth;panel.classList.add('open');
     (instant?setPos:glide)(n.x-28-(stage.clientWidth-W)/2);
   }else{
-    n.el.appendChild(panel);
-    /* закрытая выше панель не должна сдвигать экран */
-    if(!instant)scrollBy(0,n.el.getBoundingClientRect().top-prevTop);
-    if(!instant&&!same)unroll(n.k,panel,1);
-    (instant?setPos:glide)(scrollY+n.el.getBoundingClientRect().top-topH()-36);
+    const put=()=>{if(old&&soft)shed(old);n.el.appendChild(panel);};
+    const to=()=>Math.max(0,Math.min(maxPos(),scrollY+n.el.getBoundingClientRect().top-topH()-36));
+    if(soft){flip(put,to);unroll(panel,true);}
+    else{put();(instant?setPos:glide)(to());}
   }
   try{history.replaceState(null,'','#/e/'+n.events[0].id);}catch{}
   queue();
@@ -395,10 +424,13 @@ function close(){
   cur=null;panel=null;
   stage.classList.remove('opened');part(null);track.style.width='';
   p.classList.remove('open');
-  if(p.tagName==='DIV'){
-    const a=here()&&document.body.dataset.view==='line'?unroll(items.indexOf(el),p,0):null;
-    if(a){p.style.cssText=`position:absolute;left:0;right:0;top:${p.offsetTop}px;pointer-events:none`;a.onfinish=()=>p.remove();}else p.remove();
-  }else setTimeout(()=>p.remove(),calm.matches?0:300);
+  if(p.tagName!=='DIV')setTimeout(()=>p.remove(),calm.matches?0:300);
+  else if(calm.matches||!live||document.body.dataset.view!=='line')p.remove();
+  else{
+    /* если начало даты осталось выше экрана, лента возвращается к ней */
+    if(dirty)measure();
+    flip(()=>shed(p),()=>{const t=el.getBoundingClientRect().top;return t<topH()?Math.max(0,scrollY+t-topH()-36):null;});
+  }
   el.firstElementChild.focus({preventScroll:true});
   try{history.replaceState(null,'',location.pathname+location.search+'#/');}catch{}
   queue();
@@ -580,12 +612,14 @@ A.line={
     queue();
   },
   saved:0,
+  /* подпись ленты известна ещё до того, как лента появится */
+  caption(id){const n=id&&nodes.find(n=>n.events.some(e=>e.id===id));return n?`${n.year} · ${SHORT[n.period-1]}`:nowText;},
   /* Safari выгружает вкладки: место в ленте возвращаем после перезагрузки */
   get live(){return live;},enter,out,stay,
   /* видимые части ленты: за пальцем при перелистывании идут только они */
-  pieces(){land();return [...items.slice(lo0,hi0+1),axis,pin,rail];},
+  pieces(){return [...items.slice(n0,n1+1),axis,pin,rail];},
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
-  leave(){stop();chase.on=false;land();this.saved=pos();put(0,-1);near(0,-1);live=false;main.classList.remove('away');},
+  leave(){stop();chase.on=false;this.saved=pos();near(0,-1);calmDown();live=false;main.classList.remove('away');},
   back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}
 };
 })();

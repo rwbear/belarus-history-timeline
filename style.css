@@ -27,9 +27,12 @@ ul,ol{list-style:none}
 /* всё название вместе с подписью — одна кнопка */
 .top h1 button::after{content:"";position:absolute;inset:-6px 0}
 .top h1 button:active{opacity:.6}
-.now{display:flex;font-size:12px;color:var(--t3);line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
+.now{position:relative;font-size:12px;color:var(--t3);line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}
 .now b{font-weight:500;color:var(--t2)}
-.now span:not(:empty)::before{content:"·";margin:0 5px}
+.cap{display:inline-block;transform-origin:0 50%}
+.cap>span{display:inline-block}
+.cap>span:not(:empty)::before{content:"·";margin:0 5px}
+.cap.old,.cap>.old{position:absolute;left:0;top:0;pointer-events:none}
 
 /* размытие у краёв: слои с растущей силой, текст растворяется под ними */
 .veil{position:fixed;inset:0 0 auto;z-index:4;height:calc(var(--top) + 32px);pointer-events:none;--to:to top}
@@ -268,15 +271,8 @@ a{color:inherit}
 /* быстрый пролёт */
 .spin{position:fixed;left:50%;top:46%;z-index:3;transform:translate(-50%,-50%) scale(.9);opacity:0;pointer-events:none;font-size:clamp(104px,30vw,220px);font-weight:600;letter-spacing:-.06em;line-height:1;font-variant-numeric:tabular-nums}
 .spin{will-change:opacity;transition:opacity .16s linear}
-/* чем быстрее лента, тем меньше дат видно */
-.near.node{transition:opacity .22s ease-out}
-:is(.v1,.v2,.v3) .r1,:is(.v2,.v3) .r2,.v3 .r3{visibility:hidden}
-/* прозрачность стоит дорого, поэтому она только у дат рядом с экраном */
-:is(.v1,.v2,.v3) .near.r1,:is(.v2,.v3) .near.r2,.v3 .near.r3{visibility:visible;opacity:0}
-/* верх экрана занимает счётчик, даты проходят под линией */
-.geared .node.up,.geared .track .period>div{visibility:hidden}
-.geared .track .r3.down{visibility:visible;opacity:1}
-.track .node:is(.hit,.sel){visibility:visible;opacity:1}
+/* дата вдали от экрана — только точка на линии: быстрая прокрутка не рисует лишнего текста */
+.node:not(.near)>button,.node:not(.near)::before,.period:not(.near)>div{visibility:hidden}
 
 /* перелистывание */
 .turn{position:fixed;left:50%;top:50%;z-index:9;opacity:0;pointer-events:none;font-size:34px;font-weight:600;letter-spacing:-.03em;color:var(--t2);transform:translate(-50%,-50%);transition:color .2s,scale .3s var(--ease)}
@@ -334,7 +330,6 @@ a{color:inherit}
   .stage.opened+.axis{translate:0 calc(144px - 50vh)}
   .period,.year,.node{position:absolute;left:var(--x)}
   .slide{transition:translate .45s var(--ease)}
-  .node.near.slide{transition:translate .45s var(--ease),opacity .22s ease-out}
   .top h1 button:hover{opacity:.7}
   .period,.period:first-child{top:0;bottom:0;width:300px;padding:0;pointer-events:none}
   .period div{position:absolute;left:0;right:12px;bottom:calc(50% + 28px);transition:opacity .25s}
@@ -447,13 +442,19 @@ a{color:inherit}
   .node.near.in::before{transform:scale(1);transition:transform .5s var(--ease) var(--d,0s),opacity .25s}
   .node.near.in .dot{transition:transform .5s var(--ease) var(--d,0s),background .25s,box-shadow .3s var(--ease)}
   .node.near.in:not(.sel) .dot{transform:scale(1)}
+  .track .node.near.sel .dot{transform:scale(1.5)}
   .node.near.in>button{transform:translate(0);opacity:1;transition:transform .75s var(--ease) calc(var(--d,0s) + 60ms),opacity .4s calc(var(--d,0s) + 60ms)}
+  /* на скорости от даты остаётся точка — из неё она и вырастет */
+  .spun .near.node:not(.in) .dot{transform:scale(.5);transition:transform .22s ease-out}
+  /* и текст уходит в саму линию: сначала движение, прозрачность следом */
+  .spun .near.node:not(.in)>button,.spun .near.period:not(.in)>div{transform:translateX(-40px);transition:transform .26s cubic-bezier(.45,0,.75,.6),opacity .17s linear .07s}
+  .spun .near.node:not(.in)::before{transition:transform .24s cubic-bezier(.45,0,.75,.6),opacity .25s}
   .year.near.in{transform:scale(1);opacity:1;transition:transform .6s var(--ease) var(--d,0s),opacity .35s var(--d,0s)}
   .period.near.in>div{transform:translate(0);opacity:1;transition:transform .85s var(--ease) calc(var(--d,0s) + 60ms),opacity .5s calc(var(--d,0s) + 60ms)}
 
   .away .axis{transform:scaleY(0);transform-origin:50% 100%;transition:transform .25s cubic-bezier(.6,0,.6,1) .02s}
   .away .rail,.away .year.pin,.away .stage .panel{opacity:0;transition:opacity .2s}
-  .away .node.near.in::before,.away .node.near.in:not(.sel) .dot,.away .node.near .dot{transform:scale(0);transition:transform .16s ease-in calc(var(--d,0s) + 20ms)}
+  .away .node.near.in::before,.away .node.near.in:not(.sel) .dot,.away .track .node.near .dot{transform:scale(0);transition:transform .16s ease-in calc(var(--d,0s) + 20ms)}
   .away .node.near.in>button,.away .period.near.in>div{transform:translateX(-14px);opacity:0;transition:transform .17s ease-in var(--d,0s),opacity .15s var(--d,0s)}
   .away .year.near.in{transform:scale(.4);opacity:0;transition:transform .17s ease-in var(--d,0s),opacity .15s var(--d,0s)}
 }
@@ -464,6 +465,8 @@ a{color:inherit}
   .near.node.up>button{transform:translateY(34px)}
   .near.node.down>button{transform:translateY(-34px)}
   .node.near.in.up>button,.node.near.in.down>button{transform:translate(0)}
+  .spun .near.node.up:not(.in)>button,.spun .near.period:not(.in)>div{transform:translateY(60px)}
+  .spun .near.node.down:not(.in)>button{transform:translateY(-60px)}
   .away .node.near.up.in>button{transform:translateY(20px)}
   .away .node.near.down.in>button{transform:translateY(-20px)}
   .near.year{transform-origin:50% 50%;transform:translate(-50%,-50%) scale(.4)}
