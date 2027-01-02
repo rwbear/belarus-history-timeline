@@ -233,6 +233,8 @@ function mount(host,o){
   fit();
 
   return {
+    /* подписи под темами сменились */
+    notes(f){rows.forEach((t,i)=>{const s=f(i);if(t.k.textContent!==s)t.k.textContent=s;});},
     get at(){return now;},get held(){return !!held?.on;},fit,
     go,set:i=>go(i,true),
     get still(){return !raf&&!held&&!ent.on;},
@@ -251,6 +253,10 @@ function mount(host,o){
     },
     hold(){calmed();const t=mine();stuck=true;slide(-away(t.at),0);t.e.classList.add('mid');return {x0:cx+band.a,x1:cx+R-42,y:cy,name:rows[now].s};},
     loose,
+    /* имя раздела плавно встаёт напротив номера и остаётся там */
+    line(ms=300){const t=mine();stuck=true;slide(-away(t.at),ms);t.e.classList.add('mid');},
+    free(){held=null;host.classList.remove('held');},
+    get geo(){return {cx,cy,R,r,roomy,PITCH,band,rows,now};},
     /* темы проступают от выбранной к краям; название выбранной оживляет тот, кто позвал */
     rise(delay=0){
       const ease='cubic-bezier(.2,.6,.2,1)',out=[],put=(e,w,f)=>out.push(e.animate([{opacity:0,...(f&&{filter:'blur(6px)'})},{...(f&&{filter:'blur(0)'})}],{duration:340,delay:delay+w,easing:ease,fill:'backwards'}));

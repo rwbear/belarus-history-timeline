@@ -1,14 +1,15 @@
 (()=>{
-const {periods,events,questions}=window.DATA;
-const A=window.APP={periods,events,questions,answers:window.ANSWERS,views:{}};
+const {periods,questions}=window.DATA,pack=window.PACK,base=window.DATA.events;
+/* events — то, что видно сейчас: исходные события и правки человека. Список меняется на месте (notes.js), исходный не трогают */
+const events=base.map(e=>({...e}));
+const A=window.APP={pack,base,periods,events,questions,answers:window.ANSWERS,nq:questions.length,np:periods.length};
 A.$=id=>document.getElementById(id);
 A.wide=matchMedia('(min-width:900px) and (min-height:520px)');
 A.calm=matchMedia('(prefers-reduced-motion:reduce)');
 const MG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 A.MG=MG;A.MN=MN;
-A.SHORT=['Древняя Русь','ВКЛ и РП','Империя','СССР','1990–1994','1994–2020','с 2020'];
-A.RANGE=['IX–XIII века','1230–1795','1795–1917','1917–1990','1990–1994','1994–2020','2020 — сегодня'];
+A.SHORT=pack.short;A.RANGE=pack.range;A.GROUPS=pack.groups;
 A.esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 A.yr=s=>parseInt(s,10);
 A.one=(s,long)=>{const p=s.split('-'),y=+p[0];
@@ -22,6 +23,8 @@ A.tiny=d=>{const [a,b]=d.split('/');if(b)return `${A.yr(a)}–${A.yr(b)}`;const 
   return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:p.length===2?`${p[1]}.${p[0]}`:String(+p[0]);};
 A.plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?b:c;
 A.byId=new Map(events.map(e=>[e.id,e]));
+/* changed(f) — позвать f, когда события изменились; changed() — сообщить об этом */
+const heard=[];A.changed=f=>{if(f){heard.push(f);return;}A.byId=new Map(events.map(e=>[e.id,e]));heard.forEach(f=>f());};
 A.ofQ=q=>events.filter(e=>e.q.includes(q));
 /* один узел на дату */
 A.group=list=>{const out=[],m=new Map();
@@ -29,7 +32,6 @@ A.group=list=>{const out=[],m=new Map();
     if(!n){n={i:out.length,date:e.date,period:e.period,year:A.yr(e.date),events:[]};m.set(k,n);out.push(n);}
     n.events.push(e);}
   return out;};
-A.GROUPS=[['Периоды',1,7],['Основы внешней политики',8,17],['Россия и СНГ',18,27],['Европа',28,37],['Мир',38,48],['Организации',49,54]];
 
 /* разметка ответа */
 const inline=s=>A.esc(s).replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -48,7 +50,7 @@ A.plain=s=>s.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
 
 /* даты в тексте ответа: один разбор и для страницы, и для сборки связей */
 const MR=MG.join('|'),MX=MN.map(m=>m.toLowerCase()).join('|')+'|январе|феврале|марте|апреле|мае|июне|июле|августе|сентябре|октябре|ноябре|декабре|'+MR;
-const DR=new RegExp(`(?<!\\d)(\\d{1,2})(?:(?:[–-]| и )(\\d{1,2}))? (${MR})(?: (\\d{4}))?|(?<![а-яё])(${MX}) (\\d{4})|(?<![\\d.,])((?:9|1\\d|20)\\d{2})(?:[–-](\\d{4}|\\d{2}(?!\\d)))?(?![\\d%]|[.,]\\d| (?:млн|млрд|тыс|км|долл|человек))`,'gi');
+const DR=new RegExp(`(?<!\\d)(\\d{1,2})(?:(?:[–-]| и )(\\d{1,2}))? (${MR})(?: (\\d{4}))?|(?<![а-яё])(${MX}) (\\d{4})|(?<![\\d.,])((?:9|1\\d|20)\\d{2})(?:[–-](\\d{4}|\\d{2}(?!\\d)))?(?![\\d%]|[.,]\\d| (?:млн|млрд|тыс|км|долл|человек))|(?<![\\d.])(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})(?![\\d.]\\d)`,'gi');
 const MS=['янв','фев','мар','апр','ма','июн','июл','авг','сен','окт','ноя','дек'];
 const mon=w=>MS.findIndex(s=>w.toLowerCase().startsWith(s))+1;
 A.dates=s=>{const out=[];let m;DR.lastIndex=0;
@@ -57,13 +59,30 @@ A.dates=s=>{const out=[];let m;DR.lastIndex=0;
       /* год может стоять дальше: «25 и 30 августа 1991» или в начале фразы */
       o.y=m[4]?+m[4]:+(s.slice(o.end).match(/^[^.;]{0,60}?((?:1\d|20)\d{2})/)||s.slice(0,o.at).match(/.*?((?:1\d|20)\d{2})(?!.*(?:1\d|20)\d{2})/)||[])[1]||0;}
     else if(m[5]){o.mo=mon(m[5]);o.y=+m[6];}
+    else if(m[9]){o.d=+m[9];o.mo=+m[10];o.y=+m[11];}
     else{o.y=+m[7];if(m[8])o.y2=m[8].length===2?+(m[7].slice(0,2)+m[8]):+m[8];}
     out.push(o);}
   return out;};
-/* текстовые блоки ответа в порядке показа, без источников */
-A.blocks=q=>{const s=A.parse(A.answers[q]).filter(x=>x.title!=='Источники');
-  const short=s.filter(x=>x.title==='Коротко'),rest=s.filter(x=>x.title!=='Коротко');
-  return [...short,...rest].flatMap(x=>x.blocks.flatMap(b=>(b.items||[b.text]).map(A.plain)));};
+/* ---- ответ как данные ----
+   Раздел: {title,items:[{k,t,s,links}]}; k — постоянное имя абзаца, t — p, ul, ol или h, links — [[начало, конец, [события]]].
+   Сначала «Коротко», затем остальное: в этом же порядке записаны связи в links.js */
+const sheets=new Map();
+A.sheet=q=>{let r=sheets.get(q);if(r)return r;
+  const all=A.parse(A.answers[q]),src=all.find(x=>x.title==='Источники'),L=window.LINKS[q]||[];let n=0;
+  const secs=all.filter(x=>x!==src).map((x,i)=>({title:x.title,i,b:x.blocks})).sort((a,b)=>(b.title==='Коротко')-(a.title==='Коротко'));
+  r={src,secs:secs.map(({title,i,b})=>({i,title,brief:title==='Коротко',items:[...title&&title!=='Коротко'?[{k:'h'+i,t:'h',s:title,links:[]}]:[],
+    ...b.flatMap(b=>(b.items||[b.text]).map(s=>({t:b.t,s:A.plain(s)}))).map((x,j)=>({k:i+'.'+j,...x,links:A.dates(x.s).map(t=>[t.at,t.end,L[n++]||[]]).filter(l=>l[2].length)}))]}))};
+  sheets.set(q,r);return r;};
+/* правки подключаются здесь: notes.js подменяет A.secs */
+A.secs=q=>A.sheet(q).secs;
+/* на какие узлы ленты смотрят связи: at — событие → номер узла */
+A.spots=nodes=>{const m=new Map();nodes.forEach(n=>n.events.forEach(e=>m.set(e.id,n.i)));return ids=>[...new Set(ids.map(i=>m.get(i)).filter(i=>i!==undefined))];};
+A.markup=(x,spot)=>{let h='',at=0;for(const [a,b,ids] of x.links){const n=spot(ids);if(!n.length)continue;h+=`${A.esc(x.s.slice(at,a))}<span role="button" tabindex="0" class="dt" data-n="${n.join(' ')}" data-e="${ids.join(' ')}">${A.esc(x.s.slice(a,b))}</span>`;at=b;}return h+A.esc(x.s.slice(at));};
+A.body=(sec,spot)=>{let h='',list='';const shut=()=>{if(list)h+=`</${list}>`;list='';};
+  for(const x of sec.items){const t=x.t==='ul'||x.t==='ol'?x.t:'';if(t!==list){shut();if(t)h+=`<${t}>`;list=t;}const g=t?'li':x.t==='h'?'h3':'p';h+=`<${g} data-k="${x.k}">${A.markup(x,spot)}</${g}>`;}
+  shut();return h;};
+/* тексты ответа подряд, без заголовков и источников */
+A.blocks=q=>A.secs(q).flatMap(s=>s.items.filter(x=>x.t!=='h').map(x=>x.s));
 
 /* предложение вокруг даты; hard — делить и по «;» */
 const STOP=/(^|[\s(])([А-ЯЁ]|гг?|вв?|млн|млрд|долл|тыс)$/;
@@ -78,8 +97,8 @@ A.sentence=(txt,t,hard)=>{
 A.excerpts=n=>{
   const out=[],seen=new Set();
   for(const q of new Set(n.events.flatMap(e=>e.q))){
-    const i=A.group(A.ofQ(q)).findIndex(m=>m.period===n.period&&m.date===n.date);let k=0;const hit=[];
-    for(const txt of A.blocks(q))for(const t of A.dates(txt))if(window.LINKS[q][k++].includes(i))hit.push(A.sentence(txt,t));
+    const own=new Set(n.events.map(e=>e.id)),hit=[];
+    for(const x of A.secs(q).flatMap(s=>s.items))for(const [a,b,ids] of x.links)if(ids.some(i=>own.has(i)))hit.push(A.sentence(x.s,{at:a,end:b}));
     /* краткая версия идёт первой, полная говорит больше */
     const best=hit.sort((a,b)=>b.length-a.length).find(s=>!seen.has(s));
     if(best){seen.add(best);out.push({q,text:best});}

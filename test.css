@@ -33,7 +33,7 @@
 .t-ray{position:fixed;z-index:5;left:-1px;top:0;width:2px;transform-origin:50% 0;background:var(--t);box-shadow:0 0 14px 1px var(--glow),0 0 44px 5px var(--glow);pointer-events:none;will-change:transform}
 
 /* задание */
-#v-test .t-back{position:fixed;z-index:11;right:25px;top:calc(env(safe-area-inset-top) + (var(--top) - env(safe-area-inset-top))/2 - 22px);height:44px;padding:0 7px;font-size:13px;color:var(--t3);transition:color .2s}
+#v-test .t-back{position:fixed;z-index:11;right:73px;top:calc(env(safe-area-inset-top) + (var(--top) - env(safe-area-inset-top))/2 - 22px);height:44px;padding:0 7px;font-size:13px;color:var(--t3);transition:color .2s}
 #v-test .steps{display:flex;gap:6px}
 #v-test .steps i{flex:1;height:2px;border-radius:1px;background:var(--line);transition:background .3s}
 #v-test .steps i.on{background:var(--t2)}#v-test .steps i.ok{background:var(--t)}
@@ -60,13 +60,16 @@
 #v-test .lineup .good{color:var(--t)}#v-test .lineup .good>i{background:var(--t);transform:scale(1.5)}
 #v-test .lineup .bad{color:var(--t3);text-decoration:line-through;text-decoration-thickness:1px}
 #v-test .lineup .mute{opacity:.4}#v-test .lineup .it:disabled{cursor:default}
-#v-test .sort .it{font-size:17px;line-height:24px;font-weight:400;letter-spacing:-.01em;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--t)}
+#v-test .sort .it{padding:5px 0;font-size:17px;line-height:24px;font-weight:400;letter-spacing:-.01em;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--t)}
 #v-test .sort .it *{touch-action:none}
 #v-test .sort.done .it,#v-test .sort.done .it *{cursor:default;touch-action:pan-y pinch-zoom}
 #v-test .sort li.up{z-index:2}#v-test .sort li.up .it{cursor:grabbing}#v-test .sort li.up .it>i{background:var(--t);transform:scale(1.6)}
-#v-test .sort .it>span{transition:transform .3s var(--ease)}#v-test .sort li.up .it>span{transform:translateX(6px)}
+/* место под дату есть с самого начала: после ответа ничего не раздвигается, текст опускается, дата проступает над ним */
+#v-test .sort .it>span{position:relative;padding:10px 0;transition:transform .3s var(--ease)}#v-test .sort .it>span>span{display:block;transition:transform .5s var(--ease)}#v-test .sort li.up .it>span{transform:translateX(6px)}
 #v-test .sort li{transition:opacity .2s}#v-test .sort.held li:not(.up){opacity:.6}
-#v-test .sort b{display:block;font-weight:600;font-size:14px;line-height:20px}
+#v-test .sort b{position:absolute;left:0;top:0;font-weight:600;font-size:14px;line-height:20px;opacity:0;filter:blur(4px);transform:translateY(6px);transition:opacity .4s .3s,filter .4s .3s,transform .5s .3s var(--ease)}
+#v-test .quest .task .sub{transition:opacity .3s}#v-test .quest.done .task .tip{opacity:0}
+#v-test .sort.done b{opacity:1;filter:none;transform:none}#v-test .sort.done .it>span>span{transform:translateY(10px)}
 #v-test .write{position:relative;display:block;margin:0 0 16px}
 #v-test .write input{width:100%;height:96px;padding:0;color:var(--t);font:600 clamp(38px,5.6vw,72px)/1.1 Inter;letter-spacing:-.045em;outline:none;text-align:center;font-variant-numeric:tabular-nums;border-radius:0}
 #v-test .write input::placeholder{color:var(--t3);opacity:.45}
@@ -91,7 +94,7 @@
 #v-test .res{margin:24px 0}
 #v-test .res :is(a,div){display:grid;grid-template-columns:52px 1fr auto;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:20px}
 #v-test .res.parts :is(a,div){grid-template-columns:72px 1fr auto}
-#v-test .res b{font-variant-numeric:tabular-nums}#v-test .res small{font-size:13px;color:var(--t3);white-space:nowrap}#v-test .res span{color:var(--t2);transition:color .2s}
+#v-test .res b{font-variant-numeric:tabular-nums}#v-test .res i{width:8px;height:8px;margin:6px 0;border-radius:50%;box-shadow:inset 0 0 0 1px var(--t2)}#v-test .res i.ok{background:var(--t);box-shadow:none}#v-test .res span{color:var(--t2);transition:color .2s}
 @media(hover:none){#v-test .lineup .it>small{display:none}}
 @media(hover:hover){
   #v-test .side button:not(:disabled):hover,#v-test .sub:is(button,a):hover,#v-test .t-back:hover,#v-test .note a:hover,#v-test .res a:hover span{color:var(--t)}
@@ -116,15 +119,15 @@
   #v-test .acts{grid-area:3/1;padding:8px 20px 0;gap:2px}
   #v-test .acts .btn{width:100%;max-width:360px}
   #v-test .links{min-height:44px;gap:4px}#v-test .links .sub{min-height:44px;padding:0 12px}
-  #v-test .t-back{right:9px}
-  #v-test .res.parts :is(a,div){grid-template:auto 1fr/76px minmax(0,1fr);gap:0 12px}#v-test .res.parts span{grid-area:1/2/3/3}#v-test .res.parts small{grid-area:2/1}
+  #v-test .t-back{right:55px}
+  #v-test .res.parts :is(a,div){grid-template-columns:76px minmax(0,1fr) auto}
   #v-test .go .btn{padding:0 10px;white-space:nowrap}
   #v-test .lineup .it{font-size:20px}
-  #v-test .sort .it{font-size:15px;line-height:21px;padding:11px 0}
-  #v-test .sort:not(.done) .it>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  #v-test .sort .it{font-size:15px;line-height:21px;padding:3px 0}
+  #v-test .sort .it>span>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
   #v-test .told{transition:opacity .25s}
 }
-@media(max-width:899px) and (max-height:640px),(max-height:519px){#v-test .task{padding:14px 0}#v-test .tape{height:104px}#v-test .note{min-height:48px;margin-bottom:8px}#v-test .write input{height:72px}#v-test .lineup{margin-bottom:10px}#v-test .lineup .it{padding:8px 0}#v-test .sort .it{padding:7px 0}}
+@media(max-width:899px) and (max-height:640px),(max-height:519px){#v-test .task{padding:14px 0}#v-test .tape{height:104px}#v-test .note{min-height:48px;margin-bottom:8px}#v-test .write input{height:72px}#v-test .lineup{margin-bottom:10px}#v-test .lineup .it{padding:8px 0}#v-test .sort .it{padding:1px 0}}
 /* телефон на боку: круг слева, остальное справа */
 @media(orientation:landscape) and (max-height:519px){
   #v-test .home{grid-template:minmax(0,1fr) 92px auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);padding:0 calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left))}
@@ -136,6 +139,6 @@
   #v-test .quest .steps{grid-area:1/1/2/3}#v-test .quest .task{grid-area:2/1/6/2}#v-test .quest .task h2{font-size:22px}
   #v-test .whole{grid-area:2/2;align-self:end;font-size:36px}#v-test .tape{grid-area:3/2;left:0;width:100%;margin:0;height:96px}
   #v-test .lineup,#v-test .write{grid-area:2/2/4/3;align-self:center;margin:8px 0}
-  #v-test .lineup .it{padding:5px 0;font-size:18px;line-height:30px}#v-test .sort .it{font-size:14px;line-height:19px;padding:7px 0}
+  #v-test .lineup .it{padding:5px 0;font-size:18px;line-height:30px}#v-test .sort .it{font-size:14px;line-height:19px;padding:0}
   #v-test .quest .note{grid-area:4/2;margin:0 0 4px;min-height:40px;line-height:20px;font-size:14px}#v-test .quest>.btn{grid-area:5/2;min-height:46px}
 }

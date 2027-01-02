@@ -1,0 +1,82 @@
+/* отметки */
+.wh-row .mark{left:0;top:0;pointer-events:none}
+.mark .m{fill:none;stroke:var(--t);stroke-width:2}
+.mark .m1{stroke-width:2;opacity:.85}
+.mark .m2{stroke-width:2.4}
+.wh-row>b{z-index:1}
+/* выбор */
+.set{position:absolute;height:0;z-index:2}
+.set i{position:absolute;top:0;transform-origin:50% 50%}
+.set .sg{background:var(--t);opacity:.32;transform-origin:0 50%;transition:opacity .2s}
+.set .win{position:absolute;top:-22px;height:44px;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 14px calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px calc(100% - 14px),transparent);transition:transform .44s cubic-bezier(.3,0,.1,1),opacity .22s;will-change:transform}
+.set .win b{position:absolute;inset:0;background:radial-gradient(closest-side,rgb(from var(--t) r g b/.2),rgb(from var(--t) r g b/.06) 55%,transparent)}
+@media (prefers-color-scheme:light){.set .win b{opacity:.5}}
+.set .lit{position:absolute;top:22px;height:0;transition:transform .44s cubic-bezier(.3,0,.1,1);will-change:transform}
+.set .lit .sg{opacity:1}
+.set.chosen>.sg{opacity:.1}
+.set .lead{height:1px;background:var(--line2);transform-origin:0 50%}
+.wh-text,.wh-row>b,.mark,.wh-row small,.wh-core .disc,.wh-hub{transition:opacity .28s,stroke .3s}
+.setting .wh-row:not(.on) .wh-text{opacity:.3}
+.setting .wh-row.on small{opacity:0!important}
+.setting .disc:nth-child(2){opacity:.35}
+/* правка */
+@media (hover:none){body .editing,body .editing *{-webkit-user-select:text;user-select:text;touch-action:auto}}
+.editing{outline:none;caret-color:var(--t);cursor:text}
+.answer .s-era,.answer [data-text] :is(p,li,h3){transition:opacity .3s}
+.near [data-text]{opacity:.6;transition:opacity .3s}
+.edits[data-look=focus] .editing :is(p,li,h3):not(.cur){opacity:.34}
+.edits[data-look=focus] :is(.back,.s-era,.ans-title,.rest,.sources){opacity:.34;transition:opacity .3s}
+.ans{position:relative}
+.ed-line{position:absolute;top:0;width:1.5px;background:var(--t);border-radius:1px;opacity:0;transition:transform .32s var(--ease),height .32s var(--ease),opacity .25s;pointer-events:none}
+.edits[data-look=line] .ed-line{opacity:1}
+.dt.seed{font-weight:inherit;text-decoration-style:dotted;text-decoration-color:var(--t3)}
+.editing span.dt{transition:font-weight .3s,background .25s}
+.dt.glow{animation:glow 1.1s ease-out}
+@keyframes glow{0%{text-shadow:0 0 0 transparent;text-decoration-color:transparent}30%{text-shadow:0 0 18px rgb(from var(--t) r g b/.75);text-decoration-color:var(--t)}100%{text-shadow:0 0 18px transparent}}
+.orig{display:block;margin:40px 0 0;padding:0;font-size:13px;color:var(--t3);position:relative;transition:color .2s}
+.orig::after{content:"";position:absolute;inset:-14px -12px}
+@media(hover:hover){.orig:hover{color:var(--t)}}
+.strip-track li.warn i{background:var(--t);animation:warn 1s ease-in-out infinite alternate}
+.strip-track li.warn span{color:var(--t);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+@keyframes warn{to{transform:scale(1.8)}}
+/* меню */
+.top{z-index:22;pointer-events:none}.top .brand{flex:0 1 auto;margin-right:auto;pointer-events:auto}
+.menu{position:relative;width:44px;height:44px;margin-right:-10px;flex:none;pointer-events:auto}
+.menu i{position:absolute;right:10px;width:20px;height:1.5px;background:var(--t2);transition:transform .46s var(--ease),background .3s;pointer-events:none}
+.menu i:nth-child(1){top:15px}.menu i:nth-child(2){top:21px}.menu i:nth-child(3){top:27px}
+.menu.on i{background:var(--line2);opacity:1}
+@media (hover:hover){.menu:not(.on):hover i{background:var(--t)}}
+.mveil{will-change:opacity;position:fixed;inset:0;z-index:20;background:rgb(var(--bgc)/.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;transition:opacity .32s}
+.mveil.on{opacity:1}
+.panel{position:fixed;z-index:21;right:32px;top:calc(var(--top) + 12px);width:320px}
+.panel>div{opacity:0;filter:blur(5px);transition:opacity .28s,filter .28s}
+.panel.on>div{opacity:1;filter:none}
+.panel button{width:100%;min-height:64px;text-align:left;font-size:17px;font-weight:500;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--t)}
+.panel button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
+.panel button[data-sub]::after{content:attr(data-sub);font-size:13px;font-weight:400;color:var(--t3)}
+@media (max-width:899px){.panel{right:16px;left:16px;width:auto}.ans{padding-top:calc(var(--top) + 44px)}}
+@media (prefers-reduced-motion:reduce){.menu i,.panel>div,.ed-line{transition:none}.dt.glow,.warn i{animation:none}}
+
+
+
+
+/* дата в тексте — обычная строка, а не кнопка: при входе в правку текст не переверстывается */
+.ans [data-text] span.dt{white-space:nowrap;cursor:pointer}
+.ans [data-text].editing{line-break:auto;-webkit-line-break:auto;overflow-wrap:inherit;word-break:inherit;white-space:inherit}
+.ans [data-text].editing span.dt{cursor:text}
+/* меню на широком экране: линии встают и расходятся вдоль шапки */
+@media (min-width:900px){
+  .panel{z-index:23;top:0;right:0;left:auto;width:auto;height:var(--top);display:flex;align-items:center;padding-right:64px;pointer-events:none}
+  .panel.on button{pointer-events:auto}
+  .mveil{display:block;inset:0 0 auto auto;width:620px;height:calc(var(--top) + 28px);pointer-events:none;background:rgb(var(--bgc)/.96);-webkit-backdrop-filter:none;backdrop-filter:none;will-change:opacity;-webkit-mask:linear-gradient(90deg,transparent,#000 130px),linear-gradient(#000 60%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 130px) intersect,linear-gradient(#000 60%,transparent)}
+  .mveil[hidden]{display:none}
+  .menu.on i{background:var(--t3)}
+  .menu.on i,.panel button{will-change:transform}
+  .panel>div{opacity:1;filter:none;overflow:hidden;transition:none}
+  .panel.on>div{opacity:1}
+  .panel button{width:auto;min-height:44px;padding:0 30px 0 16px;font-size:14px;gap:10px;white-space:nowrap;color:var(--t2);transform:translateX(-102%);opacity:0;transition:transform .3s cubic-bezier(.5,0,.7,.3),opacity .2s,color .2s}
+  .panel.on button{transform:none;opacity:1;transition:transform .46s var(--ease) calc(var(--w,0s) + .13s),opacity .26s calc(var(--w,0s) + .15s),color .2s}
+  .panel button span{max-width:300px}
+  .panel button:hover{color:var(--t)}
+  .menu i{transition:transform .22s cubic-bezier(.4,0,.2,1),background .3s}
+}

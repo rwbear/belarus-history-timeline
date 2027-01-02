@@ -7,6 +7,7 @@ const CHEV='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><
 const parts=d=>d.split('/')[0].split('-').map(Number);
 
 /* ---------- вопросы на колесе ---------- */
+const noteOf=i=>{const n=A.group(A.ofQ(i+1)).length;return n?`Открыть · ${dates(n)}`:'Открыть';};
 let wheel=null,named=0;
 const groupOf=q=>GROUPS.find(([,a,b])=>q>=a&&q<=b)[0];
 function renderWheel(){
@@ -14,7 +15,7 @@ function renderWheel(){
   const host=document.createElement('div');vq.append(host);
   wheel=Wheel.mount(host,{
     label:'Вопросы',start:store.get('q',1)-1,top:()=>wide.matches?0:60,
-    items:questions.map((t,i)=>({title:/ гг?\.$/.test(t)?t:t.replace(/\.$/,''),note:`Открыть · ${dates(A.group(A.ofQ(i+1)).length)}`})),
+    items:questions.map((t,i)=>({title:/ гг?\.$/.test(t)?t:t.replace(/\.$/,''),note:noteOf(i)})),
     groups:GROUPS.map(([name,a,b])=>({name,from:a-1,to:b-1})),
     busy:()=>!!sw?.on||A.held||!!ghost||!!shot,grab:()=>{sw=null;},stir:()=>homing?.hurry(),
     open:i=>{location.hash='#/q/'+(i+1);},
@@ -26,44 +27,51 @@ function renderWheel(){
 
 /* ---------- ответ и даты вопроса ---------- */
 let aNodes=[],curQ=0,brief=false,picked=[];
-/* каждая дата в тексте получает проверенную связь из links.js */
-function linkDates(root,q){
-  let k=0;const L=window.LINKS[q];
-  for(const block of root.querySelectorAll('[data-text] :is(p,li)')){
-    const full=block.textContent,found=A.dates(full).map(t=>({...t,ids:L[k++]}));
-    const w=document.createTreeWalker(block,NodeFilter.SHOW_TEXT),list=[];let at=0;
-    while(w.nextNode()){list.push({n:w.currentNode,at});at+=w.currentNode.nodeValue.length;}
-    for(const {n,at} of list){
-      const s=n.nodeValue,mine=found.filter(t=>t.ids.length&&t.at>=at&&t.end<=at+s.length);if(!mine.length)continue;
-      const f=document.createDocumentFragment();let last=0;
-      for(const t of mine){f.append(s.slice(last,t.at-at));f.append(dt(t.ids,s.slice(t.at-at,t.end-at)));last=t.end-at;}
-      f.append(s.slice(last));n.replaceWith(f);
-    }
-  }
-}
-function dt(ids,text){const b=document.createElement('button');b.type='button';b.className='dt';b.dataset.n=ids.join(' ');b.textContent=text;return b;}
-const section=s=>`<section>${s.title?`<h3>${esc(s.title)}</h3>`:''}${A.html(s)}</section>`;
-function renderAnswer(q){
-  const secs=A.parse(A.answers[q]),short=secs.find(s=>s.title==='Коротко'),src=secs.find(s=>s.title==='Источники');
-  const body=secs.filter(s=>s!==short&&s!==src);
-  curQ=q;brief=false;picked=[];aNodes=A.group(A.ofQ(q));
-  va.innerHTML=`<article class="ans">
+const BACK='Вернуть исходный текст',MINE='Вернуть мои правки';
+function page(q,nodes){
+  const t=document.createElement('div'),secs=A.secs(q),src=A.sheet(q).src;
+  const spot=A.spots(nodes),body=s=>A.body(s,spot);
+  const orig=A.notes.edited(q)?`<button type="button" class="orig">${A.notes.get(q).off?MINE:BACK}</button>`:'',bs=secs.filter(s=>s.brief);
+  t.innerHTML=`<article class="ans">
     <a class="back" href="#/q">← Все вопросы</a>
-    <p class="s-era">Вопрос ${q} из 54<span id="mode">полный ответ</span></p>
+    <p class="s-era">Вопрос ${q} из ${A.nq}<span id="mode">полный ответ</span></p>
     <h2 class="ans-title"><button type="button" id="flip" aria-pressed="false" aria-controls="body">${esc(questions[q-1])}</button></h2>
     <div id="body">
-      <div class="short" data-each hidden><div data-text>${A.html(short)}</div>${aNodes.length?`<div><a class="btn" href="#/test/q${q}">Проверить даты этого вопроса</a></div>`:''}</div>
-      <div class="full" data-each><div data-text data-secs>${body.map(section).join('')}</div>
-        ${src?`<section class="sources"><h3>Источники</h3>${A.html(src)}</section>`:''}</div>
+      <div class="short" data-each hidden><div data-text data-s="${bs[0]?.i??''}">${bs.map(body).join('')}</div>${nodes.length?`<div><a class="btn" href="#/test/q${q}">Проверить даты этого вопроса</a></div>`:''}${orig}</div>
+      <div class="full" data-each><div data-text data-secs>${secs.filter(s=>!s.brief).map(s=>`<section data-s="${s.i}">${body(s)}</section>`).join('')}</div>
+        ${src?`<section class="sources"><h3>Источники</h3>${A.html(src)}</section>`:''}${orig}</div>
     </div></article>
   <div class="strip"><div class="veil" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <i class="strip-line"></i>
-    <div class="strip-scroll"><ol class="strip-track" style="--n:${aNodes.length}">${aNodes.map((n,i)=>`<li class="${i%2?'down':'up'}"><button type="button" aria-pressed="false" data-n="${i}"><b>${tiny(n.date)}</b><span>${esc(n.events[0].s||n.events[0].text)}</span></button><i></i></li>`).join('')}</ol></div></div>`;
-  linkDates(va,q);
+    <div class="strip-scroll"><ol class="strip-track" style="--n:${nodes.length}">${nodes.map((n,i)=>`<li class="${i%2?'down':'up'}"><button type="button" aria-pressed="false" data-n="${i}"><b>${tiny(n.date)}</b><span>${esc(n.events[0].s||n.events[0].text)}</span></button><i></i></li>`).join('')}</ol></div></div>`;
   /* даты ленты, которых нет в полном тексте, идут отдельным списком */
-  const text=va.querySelector('[data-secs]'),rest=aNodes.filter(n=>!text.querySelector(`[data-n~="${n.i}"]`));
-  if(rest.length)text.insertAdjacentHTML('afterend',`<section class="rest"><h3><button type="button" class="rest-b" aria-expanded="false" aria-controls="rest">${rest.length<aNodes.length?'Другие даты':'Даты'}<small>${rest.length}</small>${CHEV}</button></h3><div class="fold" id="rest"><div><ul>${rest.map(n=>`<li><button type="button" class="dt" data-n="${n.i}">${full(n.date)}</button><span>${n.events.map(e=>esc(e.text)).join('. ')}</span></li>`).join('')}</ul></div></div></section>`);
+  const text=t.querySelector('[data-secs]'),rest=nodes.filter(n=>!text.querySelector(`[data-n~="${n.i}"]`));
+  if(rest.length)text.insertAdjacentHTML('afterend',`<section class="rest"><h3><button type="button" class="rest-b" aria-expanded="false" aria-controls="rest">${rest.length<nodes.length?'Другие даты':'Даты'}<small>${rest.length}</small>${CHEV}</button></h3><div class="fold" id="rest"><div><ul>${rest.map(n=>`<li><button type="button" class="dt" data-n="${n.i}">${full(n.date)}</button><span>${n.events.map(e=>esc(e.text)).join('. ')}</span></li>`).join('')}</ul></div></div></section>`);
+  return t;
 }
+function renderAnswer(q){curQ=q;brief=false;picked=[];aNodes=A.group(A.ofQ(q));va.replaceChildren(...page(q,aNodes).childNodes);}
+/* ответ на экране приводится к тому, что записано. Где текст тот же, меняются только связи: ничего не мигает и не сдвигается */
+function patch(el,to){
+  const a=[...el.querySelectorAll('*')],b=[...to.querySelectorAll('*')];
+  if(a.length===b.length&&a.every((x,i)=>x.tagName===b[i].tagName&&x.textContent===b[i].textContent)){a.forEach((x,i)=>{for(const k of ['n','e','k'])if(b[i].dataset[k]!==x.dataset[k]){if(b[i].dataset[k]===undefined)delete x.dataset[k];else x.dataset[k]=b[i].dataset[k];}});return false;}
+  el.replaceChildren(...to.childNodes);return true;
+}
+function refresh(){
+  if(!curQ||va.querySelector('.editing'))return;picked=[];va.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
+  aNodes=A.group(A.ofQ(curQ));const t=page(curQ,aNodes),$1=s=>va.querySelector(s),$2=s=>t.querySelector(s);let moved=false;
+  for(const s of ['.short [data-text]','.full [data-text]'])moved=patch($1(s),$2(s))||moved;
+  const tr=$1('.strip-track'),sc=tr.parentElement,x=sc.scrollLeft;if(patch(tr,$2('.strip-track')))sc.scrollLeft=x;tr.style.setProperty('--n',aNodes.length);
+  const r=$1('.rest'),r2=$2('.rest'),open=r?.classList.contains('open');if(r&&r2)patch(r,r2);else if(r)r.remove();else if(r2)$1('.full [data-text]').after(r2);if(open&&r2&&$1('.rest'))unfold(true);
+  for(const s of ['.short','.full']){const o=$1(s+'>.orig'),n=$2(s+'>.orig');if(o&&!n)o.remove();else if(!o&&n)$1(s).append(n);else if(o&&o.textContent!==n.textContent)o.textContent=n.textContent;}
+  return moved;
+}
+/* исходный текст и свой сменяют друг друга одним движением: и ответ, и лента под ним */
+function turn(){
+  const b=va.querySelector(`${brief?'.short':'.full'} [data-text]`),tr=va.querySelector('.strip-track'),q=curQ,o=va.querySelector(`${brief?'.short':'.full'}>.orig`);
+  const fade=calm.matches?null:tr.animate([{opacity:1},{opacity:0}],{duration:130,easing:'ease-in',fill:'forwards'});turning=true;
+  swap(b,()=>{turning=false;if(q!==curQ)return;A.notes.flip(q);refresh();fade?.cancel();A.move(tr,{opacity:0,filter:'blur(4px)'},{duration:420});if(o.isConnected)A.move(o,{opacity:0,filter:'blur(3px)'},{duration:320});}).then(()=>{turning=false;});
+}
+let turning=false;
 const hits=ids=>ids.flatMap(i=>[...va.querySelectorAll(`[data-n~="${i}"]`)]);
 function mark(ids,on){hits(ids).forEach(el=>el.classList.toggle('hi',on));}
 const mention=ids=>ids.flatMap(i=>[...va.querySelectorAll(`${brief?'.short':'.full'} [data-n~="${i}"]`)])[0];
@@ -100,11 +108,13 @@ function flip(){
 const ids=b=>b.dataset.n.split(' ').map(Number);
 let sd=null,slid=false;
 va.addEventListener('click',e=>{
+  if(e.target.closest('.orig')){if(!turning)turn();return;}
+  if(va.classList.contains('edits'))return;
   if(e.target.closest('#flip')){flip();return;}
   const more=e.target.closest('.rest-b');if(more){unfold(more.getAttribute('aria-expanded')!=='true');return;}
-  const b=e.target.closest('button[data-n]');if(b&&!(slid&&b.closest('.strip')))select(ids(b),b.closest('.strip')?'strip':'text');slid=false;});
-va.addEventListener('pointerover',e=>{const b=e.target.closest('button[data-n]');if(b&&e.pointerType==='mouse')mark(ids(b),true);});
-va.addEventListener('pointerout',e=>{const b=e.target.closest('button[data-n]');if(b)mark(ids(b),false);});
+  const b=e.target.closest('[data-n]');if(b&&!b.closest('.editing')&&!(slid&&b.closest('.strip')))select(ids(b),b.closest('.strip')?'strip':'text');slid=false;});
+va.addEventListener('pointerover',e=>{const b=e.target.closest('[data-n]');if(b&&e.pointerType==='mouse')mark(ids(b),true);});
+va.addEventListener('pointerout',e=>{const b=e.target.closest('[data-n]');if(b)mark(ids(b),false);});
 va.addEventListener('wheel',e=>{const sc=e.target.closest('.strip-scroll');if(!sc||Math.abs(e.deltaX)>Math.abs(e.deltaY)||sc.scrollWidth<=sc.clientWidth)return;e.preventDefault();sc.scrollLeft+=e.deltaY*(e.deltaMode===1?32:1);},{passive:false});
 /* ленту вопроса можно тянуть мышью */
 va.addEventListener('pointerdown',e=>{const sc=e.target.closest('.strip-scroll');slid=false;if(sc&&e.pointerType==='mouse'&&e.button===0)sd={sc,x:e.clientX,s:sc.scrollLeft};});
@@ -115,7 +125,7 @@ addEventListener('keydown',e=>{
   if(shot&&view==='q'&&e.key==='Escape'){location.hash='#/q';return;}
   if(view!=='a'||!$('search').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='ArrowLeft'&&curQ>1)location.hash='#/q/'+(curQ-1);
-  else if(e.key==='ArrowRight'&&curQ<54)location.hash='#/q/'+(curQ+1);
+  else if(e.key==='ArrowRight'&&curQ<A.nq)location.hash='#/q/'+(curQ+1);
   else if(e.key==='Escape'){if(picked.length)select(picked,'text');else location.hash='#/q';}
 });
 
@@ -127,7 +137,7 @@ let view='line',booted=false;
 let dest='line';
 function nav(v,h,still){
   const was=dest;dest=A.dest=v;
-  const now=v==='line'?A.line.caption(h[0]==='e'?h[1]:null):v==='a'?`${+h[1]} из 54`:v==='q'?groupOf(wheel?wheel.at+1:store.get('q',1)):Quiz.title;
+  const now=v==='line'?A.line.caption(h[0]==='e'?h[1]:null):v==='a'?`${+h[1]} из ${A.nq}`:v==='q'?groupOf(wheel?wheel.at+1:store.get('q',1)):Quiz.title;
   A.caption(NAMES[v],now,still?0:way||Math.sign(ORDER[v]-ORDER[was])||(v==='a'&&was==='a'?Math.sign(h[1]-curQ):v==='q'?-1:1)||1);
   brand.setAttribute('aria-label',`Внешняя политика Беларуси. Раздел: ${NAMES[v]}. Открыть следующий`);
 }
@@ -147,7 +157,7 @@ function show(v){
   if(v==='line')A.line.back();
 }
 function apply(h){
-  if(h[0]==='q'&&+h[1]>=1&&+h[1]<=54){
+  if(h[0]==='q'&&+h[1]>=1&&+h[1]<=A.nq){
     show('a');if(built!==+h[1])renderAnswer(+h[1]);built=0;scrollTo(0,0);
     const n=h[2]&&aNodes.find(n=>n.events.some(e=>e.id===h[2]));if(n)select([n.i],'link');
   }else if(h[0]==='q'){const from=view==='a'?curQ:0;renderWheel();show('q');wheel.fit();if(from)wheel.set(from-1);scrollTo(0,0);}
@@ -237,7 +247,7 @@ function home(h){
 }
 
 function unveil(){const o=+getComputedStyle(cover).opacity;uncover();if(o)cover.animate([{opacity:o},{opacity:0}],{duration:220,easing:'ease-out'});}
-const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=54?'a':'q'):h[0]==='test'?'test':'line';
+const place=h=>h[0]==='q'?(+h[1]>=1&&+h[1]<=A.nq?'a':'q'):h[0]==='test'?'test':'line';
 function route(){
   const h=location.hash.slice(2).split('/'),to=place(h),same=to===view&&to!=='a',first=!booted,still=first||calm.matches||swiped;
   if(first&&to==='line'&&h[0]!=='e')A.line.boot();
@@ -362,5 +372,8 @@ for(const t of ['touchmove','scroll','wheel'])addEventListener(t,stir,{capture:t
 addEventListener('resize',()=>prepare(300));
 wide.addEventListener('change',()=>{ready.clear();prepare(300);});
 
+A.ans={get nodes(){return aNodes;},get q(){return curQ;},get root(){return va;},toStrip,refresh,get brief(){return brief;}};
+/* события или тексты изменились: подписи на колесе, заготовленный ответ и открытая страница */
+A.changed(()=>{wheel?.notes(noteOf);if(built)renderAnswer(built);else if(view==='a'&&!turning)refresh();});
 route();prepare(1100);
 })();

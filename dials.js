@@ -21,7 +21,7 @@ const edges=({groups,PITCH},f)=>groups.map(g=>f((g.from-.5)*PITCH*RAD)).join('')
 function rings(z){
   const o=z.r-14,i=o-34,b=i-52,c=b-96;
   return [
-    {m:1,a:o,b:i,svg:ring(o)+ring(i)+path(ticks(54,()=>[o,o-4]),'fine')+edges(z,a=>path(`M${P(i,a)}L${P(o,a)}`)+`<circle class="full" r="2.5" cx="${o*Math.cos(a)}" cy="${o*Math.sin(a)}"/>`)+names(z,(o+i)/2-4)},
+    {m:1,a:o,b:i,svg:ring(o)+ring(i)+path(ticks(z.groups.at(-1).to+1,()=>[o,o-4]),'fine')+edges(z,a=>path(`M${P(i,a)}L${P(o,a)}`)+`<circle class="full" r="2.5" cx="${o*Math.cos(a)}" cy="${o*Math.sin(a)}"/>`)+names(z,(o+i)/2-4)},
     {m:-1.5,a:b,b:60,svg:ring(b)+ring(b-6,'fine')+path(slots(36,b,9))+[24,42,60].map(q=>ring(b-q,'dots')).join('')+ring(c,'fine')+path(ticks(36,()=>[c+5,c]),'fine')+ring(c-14)+path(ticks(6,()=>[c-14,68]),'fine')},
   ];
 }

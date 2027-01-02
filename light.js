@@ -1,7 +1,7 @@
 /* ---------- свет ----------
    Прямой луч и свет на уже нарисованных линиях. Модуль ничего не знает о приложении.
      const a=Light.run({x,y,w,h,ms,draw(q,pen){...}})     q — доля времени от 0 до 1
-     pen.beam(a,b,y,{w,o,from,glow,gap})   прямой луч: ярче к концу b; from — яркость начала; gap — промежуток, где луч не виден
+     pen.beam(a,b,y,{w,o,from,glow,gap})   прямой луч: ярче к концу b (b может быть и левее a); from — яркость начала; gap — промежуток, где луч не виден
      pen.spot(x,y,r,o)                     мягкое пятно света
      pen.ring(cx,cy,r,{o,at,rad,w})        окружность; если задано at — освещён только участок рядом с этой точкой
      pen.move(y)                           сдвинуть холст
@@ -17,12 +17,12 @@ function run({x=0,y=0,w=innerWidth,h=160,ms,draw,unseen}){
   const pen={
     move(v){top=v;el.style.transform=`translate3d(0,${v.toFixed(2)}px,0)`;},
     beam(a,b,yy,{w:bw=1.5,o=1,from=1,glow=1,gap=null}={}){
-      if(b-a<.5||o<=.003)return;const A=a-x,B=b-x,Y=yy-top,tip=Math.min(14,(b-a)*.3);
+      const len=Math.abs(b-a);if(len<.5||b<a&&gap||o<=.003)return;const A=a-x,B=b-x,Y=yy-top,tip=Math.min(14,len*.3);
       const parts=gap&&a<gap[1]&&b>gap[0]?[[A,Math.min(B,gap[0]-x)],[Math.max(A,gap[1]-x),B]]:[[A,B]];
       for(const [wd,al] of BLOOM){
-        const s=al*o*(wd?glow*k:1);if(s<.003)continue;const gr=g.createLinearGradient(A,0,B,0),L=B-A,p=v=>ink(v*s);
+        const s=al*o*(wd?glow*k:1);if(s<.003)continue;const gr=g.createLinearGradient(A,0,B,0),L=len,p=v=>ink(v*s);
         gr.addColorStop(0,p(from));gr.addColorStop(.5,p(from+(1-from)*.3));gr.addColorStop(Math.max(.5,1-tip/L),p(1));gr.addColorStop(1,p(wd?.0:1));
-        g.strokeStyle=gr;g.lineWidth=bw+wd;for(const [u,v] of parts)if(v>u){g.beginPath();g.moveTo(u,Y);g.lineTo(v,Y);g.stroke();}
+        g.strokeStyle=gr;g.lineWidth=bw+wd;for(const [u,v] of parts)if(v>u||b<a){g.beginPath();g.moveTo(u,Y);g.lineTo(v,Y);g.stroke();}
       }
     },
     spot(px,py,r,o){

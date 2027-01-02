@@ -1,31 +1,48 @@
 (()=>{
 const A=window.APP,{$,esc,wide,calm,periods,events,questions,SHORT,RANGE,plural,label,one}=A;
 const stage=$('stage'),track=$('track');
-const nodes=A.group(events);
 const count=p=>events.filter(e=>e.period===p).length;
 
-let html='',x=48,lastY=null,lastP=0,side=0;const periodX=[];
+/* ---------- сборка ----------
+   Всё, что зависит от списка событий, собирается здесь и может быть собрано заново: после правок список другой.
+   На каждую деталь ленты (этап, год, дата) — одно место в каждом из массивов */
+let nodes,items,years,els,periodEls,width,N,P,E,kind,periodK,first,isNear,isIn,O,Y,G,V,J,bit,core,Dy,Hy,KNOB,low,high,held,L0,L1,W0,W1;const periodX=[];
+function build(){
+let html='',x=48,lastY=null,lastP=0,side=0;nodes=A.group(events);
+/* этап стоит на своём месте, даже если событий в нём не осталось */
+const upto=p=>{while(lastP<p){
+  if(lastP)x+=120;
+  const i=lastP++,c=count(lastP);periodX[i]=x;
+  html+=`<li class="period" style="--x:${x}px" data-x="${x}" id="p${lastP}"><div><div class="w"><small>Этап ${lastP} из ${periods.length}</small><h2>${esc(periods[i])}</h2><p>${RANGE[i]}, ${c} ${plural(c,'событие','события','событий')}</p></div></div></li>`;
+  x+=330;lastY=null;}};
 for(const n of nodes){
-  if(n.period!==lastP){
-    if(lastP)x+=120;
-    const c=count(n.period);periodX[n.period-1]=x;
-    html+=`<li class="period" style="--x:${x}px" data-x="${x}" id="p${n.period}"><div><div class="w"><small>Этап ${n.period} из 7</small><h2>${esc(periods[n.period-1])}</h2><p>${RANGE[n.period-1]}, ${c} ${plural(c,'событие','события','событий')}</p></div></div></li>`;
-    x+=330;lastP=n.period;lastY=null;
-  }
+  upto(n.period);
   if(n.year!==lastY){if(lastY!==null)x+=64;html+=`<li class="year" style="--x:${x-44}px" data-x="${x-44}" aria-label="${n.year} год"><span class="w">${n.year}</span></li>`;lastY=n.year;}
   const c=n.events.length;
   const more=c>1?`<span class="m">ещё ${c-1} ${plural(c-1,'событие','события','событий')}</span>`:'';
   html+=`<li class="node ${side?'down':'up'}" style="--x:${x}px" data-x="${x}" data-i="${n.i}" data-d="${label(n.date)}"><button type="button" aria-expanded="false"><span class="w"><span class="d">${label(n.date)}</span><span class="x">${esc(n.events[0].text)}</span>${more}</span></button><i class="st" aria-hidden="true"></i><span class="dot" aria-hidden="true"></span></li>`;
   n.x=x;side^=1;x+=118;
 }
+upto(periods.length);
 track.innerHTML=html;
-const width=x+320;
+width=x+320;
 track.style.setProperty('--w',width+'px');
-const items=[...track.children];
-const years=items.filter(e=>e.classList.contains('year'));
-const els=items.filter(e=>e.classList.contains('node'));
-const periodEls=periods.map((_,i)=>$('p'+(i+1)));
+items=[...track.children];
+years=items.filter(e=>e.classList.contains('year'));
+els=items.filter(e=>e.classList.contains('node'));
+periodEls=periods.map((_,i)=>$('p'+(i+1)));
 els.forEach((el,i)=>nodes[i].el=el);
+N=items.length;const flat=v=>{const a=new Float32Array(N);return v?a.fill(v):a;};
+P=new Float64Array(N);E=new Float64Array(N);kind=items.map(e=>e.classList[0]);
+items.forEach((el,k)=>{if(el.dataset.i)nodes[+el.dataset.i].k=k;});
+periodK=periodEls.map(e=>items.indexOf(e));first=periods.map((_,i)=>nodes.findIndex(n=>n.period===i+1));
+isNear=new Uint8Array(N);isIn=new Uint8Array(N);held=new Uint8Array(N);
+O=flat();Y=flat();G=flat(-1);V=flat(-1);J=flat(-1);Dy=flat();Hy=flat();low=flat();high=flat();L0=flat();L1=flat();W0=flat();W1=flat(1);
+KNOB=kind.map(t=>t==='node'?23:t==='year'?13:60);
+bit=items.map((el,k)=>kind[k]==='node'?[el.firstElementChild,el.querySelector('.st'),el.querySelector('.dot')]:kind[k]==='period'?[el.firstElementChild]:null);
+core=items.map(el=>el.querySelector('.w'));
+}
+build();
 
 /* этапы внизу */
 const rail=$('rail');
@@ -161,12 +178,7 @@ rail.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.det
    Здесь только решается, какие даты сейчас «выросли»: само движение ведут переходы CSS
    (transform и opacity), поэтому оно не зависит от занятости страницы.
    Координаты посчитаны заранее, при прокрутке страница ничего не измеряет. */
-const axis=$('axis'),N=items.length;
-const P=new Float64Array(N),E=new Float64Array(N),KEEP={period:160,year:10,node:-16};
-const kind=items.map(e=>e.classList[0]);
-items.forEach((el,k)=>{if(el.dataset.i)nodes[+el.dataset.i].k=k;});
-const yearK=years.map(e=>items.indexOf(e)),periodK=periodEls.map(e=>items.indexOf(e));
-const first=periods.map((_,i)=>nodes.findIndex(n=>n.period===i+1)),size=periods.map((_,i)=>nodes.filter(n=>n.period===i+1).length);
+const axis=$('axis'),KEEP={period:160,year:10,node:-16};
 let live=false,ready=false,dirty=true,lastP2=0,lastT=0,gap=0,wideNow=true,len=0,head=0,dT=0;
 function measure(){
   dirty=false;ready=true;wideNow=wide.matches;head=topH();VH=axis.offsetHeight||VH;docH=document.documentElement.scrollHeight;maxP=wideNow?maxPos():docH-VH;
@@ -181,7 +193,6 @@ const edges=p=>wideNow?[p+24,p+len-130]:[p+head+44,p+VH-100];
    При раскрытой дате сдвигаются тоже только они */
 let n0=0,n1=-1;
 const shift=k=>{const t=wideNow&&cur&&k>cur.k?gap+'px 0':'',s=items[k].style;if(s.translate!==t)s.translate=t;};
-const isNear=new Uint8Array(N),isIn=new Uint8Array(N);
 function set(k,on){
   if(isIn[k]===on)return;isIn[k]=on;
   if(on)items[k].classList.add('in');else{items[k].classList.remove('in');items[k].style.removeProperty('--d');}
@@ -259,20 +270,15 @@ function grow(p){
            раскрывает от середины к краям. Её считает tide, и при спокойной прокрутке ему нечего менять.
    hold — та же складка по команде: долгое нажатие, поиск, смена раздела;
    hush — вместе с датами уходят годы и точки, остаётся одна линия */
-const O=new Float32Array(N),Y=new Float32Array(N),G=new Float32Array(N).fill(-1),V=new Float32Array(N).fill(-1),J=new Float32Array(N).fill(-1);
-const bit=items.map((el,k)=>kind[k]==='node'?[el.firstElementChild,el.querySelector('.st'),el.querySelector('.dot')]:kind[k]==='period'?[el.firstElementChild]:null);
-const core=items.map(el=>el.querySelector('.w'));
 let hold=0,holdT=0,holdMs=300,hush=0,hushT=0,hushMs=260,eye=0,eyeT=null,mv=null,busy=false;
 const unit=v=>v<0?0:v>1?1:v,soft=v=>v*v*(3-2*v);
 function nearPhone(a,b){for(let k=a;k<=b;k++)if(!isNear[k]){O[k]=Y[k]=-1;G[k]=V[k]=J[k]=-1;}}
 /* кривая движения как функция: нужна и анимации, и расчёту того, что сейчас на экране */
 const ease=(x1,y1,x2,y2)=>{const f=x=>{if(x<=0)return 0;if(x>=1)return 1;let a=0,b=1;for(let i=0;i<16;i++){const m=(a+b)/2;if(bez(m,x1,x2)<x)a=m;else b=m;}return bez(a,y1,y2);};f.css=`cubic-bezier(${x1},${y1},${x2},${y2})`;return f;};
 const GLIDE=ease(.45,.02,.16,1),CATCH=ease(.2,.55,.2,1),LAND=ease(.1,.55,.16,1);
-const Dy=new Float32Array(N),Hy=new Float32Array(N);
 const rest_=now=>mv?[1-mv.e((now-mv.t)/mv.T),1-GLIDE((now-mv.t-mv.w)/mv.T2)]:[0,0];
 /* полосы роста: внизу 130 точек, вверху 70. Первая и последняя даты до края экрана не доезжают,
    поэтому их полоса кончается там, где они останавливаются */
-const KNOB=kind.map(t=>t==='node'?23:t==='year'?13:60),low=new Float32Array(N),high=new Float32Array(N);
 let b0y=0,t1y=0,zone='';
 function shores(){
   b0y=VH-92;t1y=head-4;const b=b0y-130,t=t1y+70,z=b0y+'/'+t1y;
@@ -287,7 +293,6 @@ function shores(){
 const NATIVE=CSS.supports('animation-timeline: view()')&&CSS.supports('animation-range: exit-crossing 0px exit-crossing 1px');
 /* переход «край ведёт код ↔ край ведёт прокрутка» делается по нескольку дат за кадр: вид у них в этот миг
    одинаковый, поэтому его не видно, а кадр не тяжелеет */
-const held=new Uint8Array(N);
 function glue(k,on){if(held[k]===on)return;held[k]=on;items[k].classList.toggle('glued',!!on);}
 function unglue(){for(let k=0;k<N;k++)glue(k,0);}
 /* f — складка, v — точки и годы, e — край; e=1, когда край ведёт сама прокрутка */
@@ -416,7 +421,7 @@ function update(){
   let k;
   if(cur&&W)k=cur.i;
   else{let lo=0,hi=nodes.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(P[nodes[m].k]<=mark)lo=m;else hi=m-1;}k=lo;}
-  if(!W){let h=0;periodK.forEach((q,i)=>{if(P[q]<=mark)h=i+1;});if(h>nodes[k].period)k=first[h-1];}
+  if(!W){let h=0;periodK.forEach((q,i)=>{if(P[q]<=mark)h=i+1;});if(h>nodes[k].period&&first[h-1]>=0)k=first[h-1];}
   seenI=p>4?k:-1;
   const n=nodes[k],at=n.period-1;
   const text=`${n.year} · ${SHORT[at]}`;/* на полном ходу подпись меняется реже: каждый кадр её всё равно не прочесть */
@@ -479,7 +484,6 @@ let flips=[];
    Прокрутка и место под панель в нём уже сложены, поэтому дата не идёт сначала вверх, а потом вниз.
    Так же и с ростом у краёв: вид меняется один раз и плавно, за время пути. Всё ведёт видеокарта:
    от занятости страницы движение не зависит, а tide в это время считает, что лента уже на месте */
-const L0=new Float32Array(N),L1=new Float32Array(N),W0=new Float32Array(N),W1=new Float32Array(N).fill(1);
 const edge=(k,y)=>{const x=Math.min(unit((b0y-y)/(b0y-low[k])),unit((y-t1y)/(high[k]-t1y)));return 1-(1-x)*(1-x);};
 const MOVE=NATIVE?['transform',x=>`translateX(${x}px)`]:['translate',x=>`${x}px 0`],SIZE=NATIVE?['transform',(x,y=x)=>`scale(${x},${y})`]:['scale',(x,y=x)=>`${x} ${y}`];
 function looks(k,was){
@@ -768,7 +772,7 @@ addEventListener('hashchange',()=>{
 let chosen='',finger=false;
 addEventListener('pointerdown',e=>{finger=e.pointerType==='touch';chosen=String(getSelection());},{capture:true,passive:true});
 addEventListener('contextmenu',e=>{
-  if(e.target.closest?.('input,textarea'))return;
+  if(document.body.dataset.view!=='line'||e.target.closest?.('input,textarea'))return;
   if(finger){e.preventDefault();return;}
   if(chosen||e.target.closest?.('a[href^="http"]'))return;
   e.preventDefault();getSelection().removeAllRanges();sk?endSearch():openSearch();
@@ -788,7 +792,7 @@ const press=$('press');let lp=null;
 const unpress=()=>{if(!lp||lp.fired)return;clearTimeout(lp.t);if(lp.on){press.className='press';if(document.body.dataset.view==='line'&&!wide.matches)fold(false,{y:lp.y,ms:320});}lp=null;};
 addEventListener('touchstart',e=>{
   unpress();lp=null;
-  if(e.touches.length!==1||sk||carry||anim||mv||pace>.05||e.target.closest('.rail,.search,input,.tape,.sort'))return;
+  if(document.body.dataset.view!=='line'||e.touches.length!==1||sk||carry||anim||mv||pace>.05||e.target.closest('.rail,.search,input,.tape,.sort'))return;
   const t=e.touches[0],me=lp={x:t.clientX,y:t.clientY,fired:false,on:false,t:0};
   me.t=setTimeout(()=>{if(lp!==me)return;me.on=true;
     if(document.body.dataset.view==='line'&&!wide.matches&&!calm.matches)fold(true,{y:me.y,all:false,ms:330});else press.className='press on';
@@ -832,9 +836,32 @@ let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(w
 
 history.scrollRestoration='manual';
 addEventListener('pagehide',()=>{try{sessionStorage.setItem('bh.y',Math.round(document.body.dataset.view==='line'?pos():A.line.saved));}catch{}});
+/* ---- события изменились ----
+   Пока ленты не видно, она собирается заново в свободную минуту. Место в ней держится за ту же дату, а не за число точек */
+let stale=false,pin=null,redo=0,fresh_=false;
+function rebuild(){
+  clearTimeout(redo);if(!stale)return;stale=false;
+  const open=cur?.events[0].id;if(live)spot_();
+  undue();if(panel)panel.remove();panel=cur=null;gap=0;stage.classList.remove('opened');track.style.width='';
+  flips.forEach(a=>a.cancel());flips=[];mv=null;mute=-1;n0=0;n1=-1;b0=0;b1=-1;railAt='';zone='';
+  build();dirty=true;ready=false;res=[];fresh_=!live;
+  const n=open&&nodes.find(n=>n.events.some(e=>e.id===open));if(n){cur=n;cur.again=1;}
+  if(live){hold_();if(n)reopen();queue();}
+}
+/* запомнить дату под указателем и вернуться к ней же, когда раскладка уже новая */
+function spot_(){const n=seenI>=0&&nodes[seenI],y=pos();pin=n&&y>4?{ids:n.events.map(e=>e.id),date:n.date,by:P[n.k]-y,y}:null;}
+function hold_(){const p=pin;pin=null;if(!p)return;measure();
+  const n=nodes.find(n=>n.events.some(e=>p.ids.includes(e.id)))||nodes.find(n=>n.date>=p.date)||nodes.at(-1);
+  if(n)setPos(A.line.saved=Math.max(0,P[n.k]-p.by));}
+function reopen(){const i=cur.i;cur=null;open(i,true);}
+A.changed(()=>{stale=true;clearTimeout(redo);const go=()=>{
+  if(live&&document.body.dataset.view==='line'&&(anim||mv||sk||drag||scrub||pace>0||lp||carry||due)){redo=setTimeout(go,400);return;}rebuild();};redo=setTimeout(go,live?60:1700);});
 A.line={
+  /* лента сейчас понадобится: собрать, не откладывая */
+  settle(){rebuild();},
   fresh(){G.fill(-1);V.fill(-1);J.fill(-1);queue();},
   show(id,smooth){
+    rebuild();
     const hit=id&&nodes.find(n=>n.events.some(e=>e.id===id));
     if(hit)smooth?go(hit):open(hit.i,true);
     queue();
@@ -845,7 +872,7 @@ A.line={
   /* Safari выгружает вкладки: место в ленте возвращаем после перезагрузки */
   get live(){return live;},enter,out,stay,
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
-  leave(){undue();stop();chase.on=false;this.saved=pos();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
-  back(){setPos(this.saved);if(cur&&wide.matches)open(cur.i,true);queue();}
+  leave(){undue();stop();chase.on=false;this.saved=pos();spot_();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
+  back(){const was=stale||fresh_;rebuild();fresh_=false;setPos(this.saved);if(was)hold_();pin=null;if(cur&&(wide.matches||cur.again))reopen();queue();}
 };
 })();

@@ -6,7 +6,7 @@
    Один экран: снаружи билеты, внутри периоды, у ступицы — количество.
    Два шага: те же два кольца сначала выбирают «что», потом «сколько» и «как». */
 (()=>{
-const A=window.APP,TAU=Math.PI*2,UP=-Math.PI/2,N=54,mod=(a,n)=>((a%n)+n)%n,near=(a,n)=>mod(a+n/2,n)-n/2,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),soft=v=>v*v*(3-2*v);
+const A=window.APP,TAU=Math.PI*2,UP=-Math.PI/2,N=A.nq,NP=A.np+1,mod=(a,n)=>((a%n)+n)%n,near=(a,n)=>mod(a+n/2,n)-n/2,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),soft=v=>v*v*(3-2*v);
 const calm=()=>A.calm.matches;
 const ERA=['Вся история',...A.SHORT],HOW=['Рассказать','Найти на шкале','Выбрать','Вписать','Расставить'];
 /* количество: до 60 дат зубец — одна дата, дальше зубец — пять или десять */
@@ -19,7 +19,7 @@ window.Circle=(host,S,H)=>{
   /* дуга количества: shown — длина, sv — её скорость, pres — насколько она видна, away — убрана на время быстрой прокрутки */
   let shown=0,va=0,pres=1,away=false,moved=0,lt=0,dm=am,nd=0;
   const draw=()=>{if(!raf&&!dead)raf=requestAnimationFrame(paint);};
-  const T=Gear({n:N,at:S.q,change:i=>{S.q=i;sync();},draw}),D=Gear({n:8,at:S.era,change:i=>{S.era=i;sync();},draw}),M=Gear({n:5,at:S.how,change:i=>{S.how=i;},draw});
+  const T=Gear({n:N,at:S.q,change:i=>{S.q=i;sync();},draw}),D=Gear({n:NP,at:S.era,change:i=>{S.era=i;sync();},draw}),M=Gear({n:5,at:S.how,change:i=>{S.how=i;},draw});
   let C=null;
   const val=i=>Math.min(total,(i+1)*am.st);
   /* набор сменился: желаемое количество остаётся, шкала строится под новый размер */
@@ -29,8 +29,8 @@ window.Circle=(host,S,H)=>{
     C=Gear({n:am.k,at:clamp(Math.round(Math.min(S.n,t)/am.st)-1,0,am.k-1),wrap:false,change:i=>{if(C)S.n=i===am.k-1?1e4:val(i);},draw});draw();
   }
   const amount=()=>C?val(clamp(Math.round(C.p),0,am.k-1)):0;
-  function fit(){const r=host.getBoundingClientRect(),d=Math.min(2.5,devicePixelRatio||1);if(!r.width)return;w=r.width;h=r.height;el.width=Math.round(w*d);el.height=Math.round(h*d);c.setTransform(d,0,0,d,0,0);k=Lum.ink(host);
-    R=Math.min(w/2-28,(h-52)/2,290);cx=w/2;cy=h/2+8;r2=Math.min(R*.66,R-52);rh=Math.min(R*.33,r2-34);ra=rh+(r2-rh)*.34;draw();}
+  function fit(){const r=host.getBoundingClientRect(),d=Math.min(2.5,devicePixelRatio||1);if(!r.width||r.height<90)return;w=r.width;h=r.height;el.width=Math.round(w*d);el.height=Math.round(h*d);c.setTransform(d,0,0,d,0,0);k=Lum.ink(host);
+    R=Math.min(w/2-28,(h-52)/2,290);cx=w/2;cy=h/2+8;r2=Math.min(R*.66,R-52);rh=Math.max(8,Math.min(R*.33,r2-34));ra=rh+(r2-rh)*.34;draw();}
   const ink=a=>`rgba(${k.rgb},${a})`;
   function arcText(s,r,mid,o,size){c.font=`500 ${size}px Inter`;c.textAlign='center';c.textBaseline='middle';c.fillStyle=ink(o);
     const ws=[...s].map(x=>c.measureText(x).width+.15),sum=ws.reduce((a,b)=>a+b,0);let a=mid-sum/2/r;
@@ -70,7 +70,7 @@ window.Circle=(host,S,H)=>{
     if(t1>.01){
       if(bl>0){c.strokeStyle=ink(.13*bl*ta*b*t1);c.lineWidth=14;c.beginPath();c.arc(0,0,ro-7,0,TAU);c.stroke();}
       for(let i=0;i<N;i++){
-        const d=near(i-T.p,N),a=UP+d*st+t2*.5*Math.sign(d||1)*(1-Math.abs(d)/27),n=Math.exp(-(d*d)/2.6),l=H.level(i),len=13+n*11,show=clamp(born*1.7-Math.abs(d)/27*.7,0,1)*t1;
+        const d=near(i-T.p,N),a=UP+d*st+t2*.5*Math.sign(d||1)*(1-Math.abs(d)/(N/2)),n=Math.exp(-(d*d)/2.6),l=H.level(i),len=13+n*11,show=clamp(born*1.7-Math.abs(d)/(N/2)*.7,0,1)*t1;
         const o=(l===2?.95:l===1?.62:.24)+n*.25,al=Math.min(1,o)*ta*show*(1-.72*bl);
         c.save();c.rotate(a-UP);c.fillStyle=ink(al);const tw=l===2?2:1.3;
         if(l===1){const g=len*.34;c.fillRect(-tw/2,-ro,tw,g);c.fillRect(-tw/2,-ro+len-g,tw,g);}else c.fillRect(-tw/2,-ro,tw,len);
@@ -79,7 +79,7 @@ window.Circle=(host,S,H)=>{
         c.restore();
       }
       band(ERA,D,r,da*t1,H.part,born);
-      for(let i=1;i<8;i++)if(H.pinned('p'+i)){const a=UP+near(i-D.p,8)*TAU/8;c.fillStyle=ink(t1);c.beginPath();c.arc(Math.cos(a)*(r-9),Math.sin(a)*(r-9),2.6,0,TAU);c.fill();}
+      for(let i=1;i<NP;i++)if(H.pinned('p'+i)){const a=UP+near(i-D.p,NP)*TAU/NP;c.fillStyle=ink(t1);c.beginPath();c.arc(Math.cos(a)*(r-9),Math.sin(a)*(r-9),2.6,0,TAU);c.fill();}
     }
     /* второй шаг: зубцы обода становятся датами, горят те, что войдут в тест */
     if(t2>.01&&C){
@@ -98,7 +98,7 @@ window.Circle=(host,S,H)=>{
     /* один экран: количество — дуга вокруг ступицы, её тянут за бусину */
     if(one&&C){const e=UP+shown*TAU,rr=rh+2+(ra-rh-2)*pq;c.lineWidth=1+hv;c.strokeStyle=ink((.2+.1*hv)*b);c.beginPath();c.arc(0,0,ra,0,TAU);c.stroke();
       c.lineWidth=2+hv;c.strokeStyle=ink(.95*b*pq);c.beginPath();c.arc(0,0,rr,UP,UP+(e-UP)*b);c.stroke();
-      const q=UP+(e-UP)*b;c.fillStyle=k.t;c.beginPath();c.arc(Math.cos(q)*rr,Math.sin(q)*rr,(4.5+2*hv)*b*pq,0,TAU);c.fill();}
+      const q=UP+(e-UP)*b;c.fillStyle=k.t;c.beginPath();c.arc(Math.cos(q)*rr,Math.sin(q)*rr,Math.max(0,(4.5+2*hv)*b*pq),0,TAU);c.fill();}
     /* свет: стягивается к ступице и выстреливает по указателю */
     if(ch>0&&pu<1)Lum.ring(c,k,0,0,rh+7+30*(1-soft(ch)),0,TAU,.8*ch*(1-pu),1);
     const end=mix>.5||t2>.5?r:ro;
