@@ -274,7 +274,7 @@ for(const t of ['dragover','drop'])va.addEventListener(t,e=>{if(ed)e.preventDefa
 
 /* ---- жесты ---- */
 addEventListener('contextmenu',e=>{
-  if(document.body.dataset.view!=='a'||e.target.closest('.menu,.panel,a[href^="http"]'))return;e.preventDefault();e.stopImmediatePropagation();
+  if(document.body.dataset.view!=='a'||e.target.closest('.menu,.mpan,a[href^="http"]'))return;e.preventDefault();e.stopImmediatePropagation();
   if(lp||performance.now()<mute)return;ed?leave():enter(e.clientX,e.clientY);
 },true);
 let lp=null,mute=0;

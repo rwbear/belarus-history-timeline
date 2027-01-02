@@ -4,7 +4,7 @@
 const A=window.APP,C=window.C,top=document.querySelector('.top');
 const btn=document.createElement('button');btn.type='button';btn.className='menu';btn.setAttribute('aria-label','Настройки');btn.setAttribute('aria-expanded','false');btn.innerHTML='<i></i><i></i><i></i>';top.append(btn);
 const veil=document.createElement('div');veil.className='mveil';veil.hidden=true;
-const pan=document.createElement('div');pan.className='panel';pan.hidden=true;
+const pan=document.createElement('div');pan.className='mpan';pan.hidden=true;
 pan.innerHTML=['<button type="button" data-a="in"><span>Войти через Google</span></button>','<button type="button" data-a="wipe"><span>Начать заново</span></button>'].map(s=>`<div>${s}</div>`).join('');
 document.body.append(veil,pan);
 let on=false,step=0;
@@ -26,7 +26,7 @@ function toggle(v=!on){
 }
 const say=(s,t)=>{A.say(s,t);if(A.wide.matches)requestAnimationFrame(()=>on&&lay(1,420,SLOW));};
 btn.onclick=()=>toggle();veil.onclick=()=>toggle(false);A.wide.addEventListener('change',()=>{on=true;toggle(false);});
-addEventListener('pointerdown',e=>{if(on&&A.wide.matches&&!e.target.closest('.panel button,.menu'))toggle(false);},true);
+addEventListener('pointerdown',e=>{if(on&&A.wide.matches&&!e.target.closest('.mpan button,.menu'))toggle(false);},true);
 addEventListener('keydown',e=>{if(on&&e.key==='Escape'){e.stopImmediatePropagation();toggle(false);}},true);addEventListener('hashchange',()=>toggle(false));
 /* вход нужен только для того, чтобы отметки и правки были на всех устройствах: без него всё работает так же */
 const acc=pan.querySelector('[data-a=in]'),wipe=pan.querySelector('[data-a=wipe]');let sure=0;

@@ -290,7 +290,7 @@ brand.addEventListener('click',()=>step(1));
 /* компьютер: двойной щелчок по свободному месту справа — следующий раздел, слева — предыдущий */
 const onText=(el,x,y)=>[...el.childNodes].some(n=>{if(n.nodeType!==3||!n.data.trim())return false;
   const r=document.createRange();r.selectNodeContents(n);return [...r.getClientRects()].some(b=>x>b.left-6&&x<b.right+6&&y>b.top-4&&y<b.bottom+4);});
-const spare=e=>wide.matches&&e.button===0&&!e.target.closest('a,button,.wh-row,input,textarea,label,.panel,.rail,.search,.strip li,.dial:not(.idle),.tape,.sort')&&!onText(e.target,e.clientX,e.clientY);
+const spare=e=>wide.matches&&e.button===0&&!e.target.closest('a,button,.wh-row,input,textarea,label,.mpan,.panel,.rail,.search,.strip li,.dial:not(.idle),.tape,.sort')&&!onText(e.target,e.clientX,e.clientY);
 let sought=0;
 addEventListener('pointerdown',e=>{if(document.body.classList.contains('seeking'))sought=e.timeStamp;},{capture:true,passive:true});
 /* первое нажатие пришлось на кнопку, и экран под рукой сменился: это не жест смены раздела */

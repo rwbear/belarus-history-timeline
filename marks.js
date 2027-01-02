@@ -110,7 +110,7 @@ C.closeSet=close;
 A.mem.watch(all);
 
 addEventListener('contextmenu',e=>{
-  if(document.body.dataset.view!=='q'||e.target.closest('.menu,.panel'))return;e.preventDefault();e.stopImmediatePropagation();
+  if(document.body.dataset.view!=='q'||e.target.closest('.menu,.mpan'))return;e.preventDefault();e.stopImmediatePropagation();
   if(lp||performance.now()<quiet)return;if(set){close();return;}
   const r=e.target.closest('.wh-row'),w=C.wheel;
   if(r&&+r.dataset.i!==w.at){next={i:+r.dataset.i};w.go(next.i);}else open();

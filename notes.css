@@ -48,14 +48,14 @@
 @media (hover:hover){.menu:not(.on):hover i{background:var(--t)}}
 .mveil{will-change:opacity;position:fixed;inset:0;z-index:20;background:rgb(var(--bgc)/.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;transition:opacity .32s}
 .mveil.on{opacity:1}
-.panel{position:fixed;z-index:21;right:32px;top:calc(var(--top) + 12px);width:320px}
-.panel>div{opacity:0;filter:blur(5px);transition:opacity .28s,filter .28s}
-.panel.on>div{opacity:1;filter:none}
-.panel button{width:100%;min-height:64px;text-align:left;font-size:17px;font-weight:500;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--t)}
-.panel button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
-.panel button[data-sub]::after{content:attr(data-sub);font-size:13px;font-weight:400;color:var(--t3)}
-@media (max-width:899px){.panel{right:16px;left:16px;width:auto}.ans{padding-top:calc(var(--top) + 44px)}}
-@media (prefers-reduced-motion:reduce){.menu i,.panel>div,.ed-line{transition:none}.dt.glow,.warn i{animation:none}}
+.mpan{position:fixed;z-index:21;right:32px;top:calc(var(--top) + 12px);width:320px}
+.mpan>div{opacity:0;filter:blur(5px);transition:opacity .28s,filter .28s}
+.mpan.on>div{opacity:1;filter:none}
+.mpan button{width:100%;min-height:64px;text-align:left;font-size:17px;font-weight:500;letter-spacing:-.01em;display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--t)}
+.mpan button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
+.mpan button[data-sub]::after{content:attr(data-sub);font-size:13px;font-weight:400;color:var(--t3)}
+@media (max-width:899px){.mpan{right:16px;left:16px;width:auto}.ans{padding-top:calc(var(--top) + 44px)}}
+@media (prefers-reduced-motion:reduce){.menu i,.mpan>div,.ed-line{transition:none}.dt.glow,.warn i{animation:none}}
 
 
 
@@ -66,17 +66,17 @@
 .ans [data-text].editing span.dt{cursor:text}
 /* меню на широком экране: линии встают и расходятся вдоль шапки */
 @media (min-width:900px){
-  .panel{z-index:23;top:0;right:0;left:auto;width:auto;height:var(--top);display:flex;align-items:center;padding-right:64px;pointer-events:none}
-  .panel.on button{pointer-events:auto}
+  .mpan{z-index:23;top:0;right:0;left:auto;width:auto;height:var(--top);display:flex;align-items:center;padding-right:64px;pointer-events:none}
+  .mpan.on button{pointer-events:auto}
   .mveil{display:block;inset:0 0 auto auto;width:620px;height:calc(var(--top) + 28px);pointer-events:none;background:rgb(var(--bgc)/.96);-webkit-backdrop-filter:none;backdrop-filter:none;will-change:opacity;-webkit-mask:linear-gradient(90deg,transparent,#000 130px),linear-gradient(#000 60%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 130px) intersect,linear-gradient(#000 60%,transparent)}
   .mveil[hidden]{display:none}
   .menu.on i{background:var(--t3)}
-  .menu.on i,.panel button{will-change:transform}
-  .panel>div{opacity:1;filter:none;overflow:hidden;transition:none}
-  .panel.on>div{opacity:1}
-  .panel button{width:auto;min-height:44px;padding:0 30px 0 16px;font-size:14px;gap:10px;white-space:nowrap;color:var(--t2);transform:translateX(-102%);opacity:0;transition:transform .3s cubic-bezier(.5,0,.7,.3),opacity .2s,color .2s}
-  .panel.on button{transform:none;opacity:1;transition:transform .46s var(--ease) calc(var(--w,0s) + .13s),opacity .26s calc(var(--w,0s) + .15s),color .2s}
-  .panel button span{max-width:300px}
-  .panel button:hover{color:var(--t)}
+  .menu.on i,.mpan button{will-change:transform}
+  .mpan>div{opacity:1;filter:none;overflow:hidden;transition:none}
+  .mpan.on>div{opacity:1}
+  .mpan button{width:auto;min-height:44px;padding:0 30px 0 16px;font-size:14px;gap:10px;white-space:nowrap;color:var(--t2);transform:translateX(-102%);opacity:0;transition:transform .3s cubic-bezier(.5,0,.7,.3),opacity .2s,color .2s}
+  .mpan.on button{transform:none;opacity:1;transition:transform .46s var(--ease) calc(var(--w,0s) + .13s),opacity .26s calc(var(--w,0s) + .15s),color .2s}
+  .mpan button span{max-width:300px}
+  .mpan button:hover{color:var(--t)}
   .menu i{transition:transform .22s cubic-bezier(.4,0,.2,1),background .3s}
 }
