@@ -684,9 +684,12 @@ function find(e){
     if(del&&sk?.n){const i=res.findIndex(r=>r.n===sk.n);if(i>0)res.unshift(...res.splice(i,1));}
     if(!note)note=res.length?`Найдено: ${res.length}`:'Ничего не найдено';
   }else note='Год, дата или слово';
-  hint.textContent=note;
-  list.innerHTML=res.slice(0,40).map((r,i)=>`<li><button type="button" data-k="${i}" tabindex="-1" class="${i?'':'cur'}"><b>${longOf(r.n)}</b><span>${esc(r.e.text)}</span></button></li>`).join('');
-  list.scrollTop=0;
+  /* счёт просто меняется, другая фраза сменяет прежнюю */
+  const kind=s=>s.replace(/\d+/g,'');if(e&&kind(hint.textContent)!==kind(note))A.say(hint,note);else hint.textContent=note;
+  /* строка, которая нашлась и теперь, остаётся той же строкой и переезжает на своё новое место */
+  const have=new Map(e?[...list.children].filter(l=>!l.matches('.ghost')).map(l=>[l.dataset.id,l]):[]);
+  const rows=res.slice(0,40).map((r,i)=>{let l=have.get(r.e.id);if(!l){l=document.createElement('li');l.dataset.id=r.e.id;l.innerHTML=`<button type="button" tabindex="-1"><b>${longOf(r.n)}</b><span>${esc(r.e.text)}</span></button>`;}l.firstChild.dataset.k=i;l.firstChild.className=i?'':'cur';return l;});
+  const lay=()=>{list.replaceChildren(...rows);list.scrollTop=0;};e?A.flow(list,lay,{come:wide.matches}):lay();
   /* новые строки вырастают из линии, как даты; те, что уже были, не дёргаются */
   if(!wide.matches&&!calm.matches){let i=0;const next=new Set();res.slice(0,12).forEach((r,k)=>{const id=r.e.id;next.add(id);if(shown.has(id))return;const b=list.children[k].firstChild,o={duration:420,delay:Math.min(260,i++*38),easing:A.EASE,fill:'backwards'};b.animate([{transform:'translateX(-34px)',opacity:0},{transform:'none',opacity:1}],o);});shown=next;}
   if(q.length>1)aimAt(110);else rest(q);

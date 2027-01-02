@@ -221,8 +221,8 @@ function light(s,e,isNew,dot){
    Разметка дат меняет текст из кода, поэтому своя память: снимок перед каждым новым действием */
 const shot=()=>{const b=blockOf(getSelection().anchorNode);return {html:ed.innerHTML,ev:JSON.stringify(ed.ev),keep:[...ed.keep],i:b?blocks().indexOf(b):-1,c:b?caret(b):0};};
 function snap(kind){const t=performance.now();if(kind!==ed.kind||t-ed.stamp>900){ed.undo.push(shot());if(ed.undo.length>120)ed.undo.shift();}ed.kind=kind;ed.stamp=t;ed.redo.length=0;}
-function back(from,to){const s=from.pop();if(!s)return;to.push(shot());ed.kind='';ed.innerHTML=s.html;ed.querySelectorAll('.cur,.glow').forEach(e=>e.classList.remove('cur','glow'));ed.ev=JSON.parse(s.ev);ed.keep=new Set(s.keep);cur=null;
-  const b=blocks()[s.i]||blocks()[0];if(b){place(b,s.c);focus();}strip();touched(true);}
+function back(from,to){const s=from.pop();if(!s)return;mark();to.push(shot());ed.kind='';ed.innerHTML=s.html;ed.querySelectorAll('.cur,.glow').forEach(e=>e.classList.remove('cur','glow'));ed.ev=JSON.parse(s.ev);ed.keep=new Set(s.keep);cur=null;
+  const b=blocks()[s.i]||blocks()[0];if(b){place(b,s.c);focus();}part();strip();touched(true);}
 /* вернуть важную дату: её абзац становится таким, каким был в последний раз с ней */
 function restore(li){
   const ids=[...li._ids];calmDown(li);const s=[...ed.undo].reverse().map(s=>{const d=document.createElement('div');d.innerHTML=s.html;return d;}).find(d=>ids.some(i=>inText(d).has(i)));if(!s)return;
@@ -262,12 +262,19 @@ function join(a,b){/* b приклеивается к a */
 }
 function type(text){const s=getSelection(),r=s.getRangeAt(0);if(!r.collapsed)cutRange(r);const b=blockOf(s.anchorNode);if(!b||!text)return;const c=caret(b),x=document.createTextNode(text);b.querySelector('br')?.remove();
   const d=el(s.anchorNode).closest('.dt'),at=s.getRangeAt(0);if(d&&caret(d)===d.textContent.length)d.after(x);else if(d&&!caret(d))d.before(x);else at.insertNode(x);b.normalize();place(b,c+text.length);}
+/* абзац вырос, разделился или исчез — текст под ним отъезжает, а не перескакивает. Тот, где каретка, не трогается */
+let spot=null;
+const around_=()=>[...blocks().map(b=>[b.dataset.k,b]),...[...(ed.closest('.short,.full')?.children||[])].filter(x=>x!==ed&&!x.contains(ed)).map(x=>[x,x])];
+function mark(){if(!ed||A.calm.matches)return;const y=ed.getBoundingClientRect().top;spot=new Map(around_().map(([k,b])=>[k,b.getBoundingClientRect().top-y]));}
+function part(){const was=spot;spot=null;if(!ed||!was)return;const l=around_(),me=blockOf(getSelection().anchorNode);for(const [,b] of l)for(const a of b.getAnimations())if(a.id==='slide')a.cancel();
+  const y=ed.getBoundingClientRect().top,H=innerHeight;
+  for(const [b,d,t] of l.filter(([k,b])=>was.has(k)&&b!==me).map(([k,b])=>{const t=b.getBoundingClientRect().top;return [b,was.get(k)-(t-y),t];}))if(Math.abs(d)>.5&&Math.min(t,t+d)<H+100&&Math.max(t,t+d)>-400)b.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:340,easing:A.EASE}).id='slide';}
 va.addEventListener('beforeinput',e=>{
-  if(!ed)return;const k=e.inputType,s=getSelection(),r=s.rangeCount&&s.getRangeAt(0);if(!r)return;
+  if(!ed)return;const k=e.inputType,s=getSelection(),r=s.rangeCount&&s.getRangeAt(0);if(!r)return;mark();
   if(k==='historyUndo'||k==='historyRedo'){e.preventDefault();k==='historyUndo'?back(ed.undo,ed.redo):back(ed.redo,ed.undo);return;}
   if(/^(format|insertFromDrop|deleteByDrag|insertOrdered|insertUnordered|insertHorizontal)/.test(k)){e.preventDefault();return;}
   if(k==='insertFromPaste'||e.isComposing&&!e.cancelable)return;
-  const del=k.startsWith('delete'),many=!r.collapsed&&blockOf(r.startContainer)!==blockOf(r.endContainer),own=f=>{e.preventDefault();snap('cut');f();touched();};
+  const del=k.startsWith('delete'),many=!r.collapsed&&blockOf(r.startContainer)!==blockOf(r.endContainer),own=f=>{e.preventDefault();snap('cut');f();part();touched();};
   if(k==='insertParagraph'||k==='insertLineBreak')return own(()=>{if(!r.collapsed)cutRange(r);split();});
   if(many)return own(()=>{cutRange(r);if(!del)type(e.data||'');});
   if(del&&r.collapsed){const b=blockOf(r.startContainer);if(!b)return;const c=caret(b),l=blocks(),i=l.indexOf(b),fwd=/Forward/.test(k);
@@ -286,9 +293,9 @@ function touched(quick){
 function draft(){if(ed?.dirty)N.draft(ed.q,collect());}
 addEventListener('pagehide',draft);document.addEventListener('visibilitychange',()=>{if(document.hidden)draft();});
 va.addEventListener('compositionstart',()=>{typing=true;});va.addEventListener('compositionend',()=>{typing=false;});
-va.addEventListener('input',()=>{if(!ed)return;focus();if(cur&&!typing)spill();touched();});
-va.addEventListener('paste',e=>{if(!ed)return;e.preventDefault();const l=e.clipboardData.getData('text/plain').split(/\r?\n+/).map(s=>s.replace(/\s+/g,' ')).filter((s,i,a)=>s.trim()||a.length===1);if(!l.length)return;snap('paste');ed.kind='';
-  l.forEach((s,i)=>{if(i)split();type(l.length>1?s.trim():s);});touched();});
+va.addEventListener('input',()=>{if(!ed)return;part();focus();if(cur&&!typing)spill();touched();});
+va.addEventListener('paste',e=>{if(!ed)return;e.preventDefault();const l=e.clipboardData.getData('text/plain').split(/\r?\n+/).map(s=>s.replace(/\s+/g,' ')).filter((s,i,a)=>s.trim()||a.length===1);if(!l.length)return;mark();snap('paste');ed.kind='';
+  l.forEach((s,i)=>{if(i)split();type(l.length>1?s.trim():s);});part();touched();});
 for(const t of ['dragover','drop'])va.addEventListener(t,e=>{if(ed)e.preventDefault();});
 
 /* ---- клавиатура телефона ----

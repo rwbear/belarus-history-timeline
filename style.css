@@ -115,8 +115,8 @@ a{color:inherit}
 .answer{--strip:112px}
 .ans{max-width:720px;margin:0 auto;padding:calc(var(--top) + 8px) 20px calc(var(--strip) + 110px + env(safe-area-inset-bottom))}
 .back{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:var(--t2);text-decoration:none}
-#mode{display:inline-block}
-#mode::before{content:"·";margin:0 6px}
+#mode,.mode{display:inline-block}
+.mode::before{content:"·";margin:0 6px}
 .ans-title{font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:4px 0 24px;text-wrap:balance}
 .ans-title button{display:block;width:100%;padding:6px 0;margin:-6px 0;font-weight:inherit;letter-spacing:inherit;line-height:inherit;text-align:left;text-wrap:balance;transition:opacity .2s}
 .ans-title button:active{opacity:.6}

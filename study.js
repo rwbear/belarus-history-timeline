@@ -34,7 +34,7 @@ function page(q,nodes){
   const orig=A.notes.edited(q)?`<button type="button" class="orig">${A.notes.get(q).off?MINE:BACK}</button>`:'',bs=secs.filter(s=>s.brief);
   t.innerHTML=`<article class="ans">
     <a class="back" href="#/q">← Все вопросы</a>
-    <p class="s-era">Вопрос ${q} из ${A.nq}<span id="mode">полный ответ</span></p>
+    <p class="s-era">Вопрос ${q} из ${A.nq}<span id="mode" class="mode">полный ответ</span></p>
     <h2 class="ans-title"><button type="button" id="flip" aria-pressed="false" aria-controls="body">${esc(questions[q-1])}</button></h2>
     <div id="body">
       <div class="short" data-each hidden><div data-text data-s="${bs[0]?.i??''}">${bs.map(body).join('')}</div>${nodes.length?`<div><a class="btn" href="#/test/q${q}">Проверить даты этого вопроса</a></div>`:''}${orig}</div>
@@ -52,7 +52,7 @@ function page(q,nodes){
 function renderAnswer(q){curQ=q;brief=false;picked=[];aNodes=A.group(A.ofQ(q));va.replaceChildren(...page(q,aNodes).childNodes);}
 /* ответ на экране приводится к тому, что записано. Где текст тот же, меняются только связи: ничего не мигает и не сдвигается */
 function patch(el,to){
-  const a=[...el.querySelectorAll('*')],b=[...to.querySelectorAll('*')];
+  const a=[...el.querySelectorAll('*')].filter(e=>!e.closest('.said')),b=[...to.querySelectorAll('*')];
   if(a.length===b.length&&a.every((x,i)=>x.tagName===b[i].tagName&&x.textContent===b[i].textContent)){a.forEach((x,i)=>{for(const k of ['n','e','k','ev'])if(b[i].dataset[k]!==x.dataset[k]){if(b[i].dataset[k]===undefined)delete x.dataset[k];else x.dataset[k]=b[i].dataset[k];}});return false;}
   el.replaceChildren(...to.childNodes);return true;
 }
@@ -61,15 +61,15 @@ function refresh(){
   part(null);aNodes=A.group(A.ofQ(curQ));const t=page(curQ,aNodes),$1=s=>va.querySelector(s),$2=s=>t.querySelector(s);let moved=false;
   for(const s of ['.short [data-text]','.full [data-text]'])moved=patch($1(s),$2(s))||moved;
   const tr=$1('.strip-track'),sc=tr.parentElement,x=sc.scrollLeft;if(patch(tr,$2('.strip-track')))sc.scrollLeft=x;tr.style.setProperty('--n',aNodes.length);
-  const r=$1('.rest'),r2=$2('.rest'),open=r?.classList.contains('open');if(r&&r2)patch(r,r2);else if(r)r.remove();else if(r2)$1('.full [data-text]').after(r2);if(open&&r2&&$1('.rest'))unfold(true);
-  for(const s of ['.short','.full']){const o=$1(s+'>.orig'),n=$2(s+'>.orig');if(o&&!n)o.remove();else if(!o&&n)$1(s).append(n);else if(o&&o.textContent!==n.textContent)o.textContent=n.textContent;}
+  const r=$1('.rest'),r2=$2('.rest'),open=r?.classList.contains('open');if(r&&r2)patch(r,r2);else if(r)A.flow(r.parentElement,()=>r.remove(),{come:false});else if(r2){$1('.full [data-text]').after(r2);A.move(r2,{opacity:0,filter:'blur(4px)'},{duration:420});}if(open&&r2&&$1('.rest'))unfold(true);
+  for(const s of ['.short','.full']){const o=$1(s+'>.orig'),n=$2(s+'>.orig');if(o&&!n)A.flow($1(s),()=>o.remove(),{come:false});else if(!o&&n)$1(s).append(n);else if(o)A.say(o,n.textContent);}
   return moved;
 }
 /* исходный текст и свой сменяют друг друга одним движением: и ответ, и лента под ним */
 function turn(){
-  const b=va.querySelector(`${brief?'.short':'.full'} [data-text]`),tr=va.querySelector('.strip-track'),q=curQ,o=va.querySelector(`${brief?'.short':'.full'}>.orig`);
+  const b=va.querySelector(`${brief?'.short':'.full'} [data-text]`),tr=va.querySelector('.strip-track'),q=curQ;
   const fade=calm.matches?null:tr.animate([{opacity:1},{opacity:0}],{duration:130,easing:'ease-in',fill:'forwards'});turning=true;
-  swap(b,()=>{turning=false;if(q!==curQ)return;A.notes.flip(q);refresh();fade?.cancel();A.move(tr,{opacity:0,filter:'blur(4px)'},{duration:420});if(o.isConnected)A.move(o,{opacity:0,filter:'blur(3px)'},{duration:320});}).then(()=>{turning=false;});
+  swap(b,()=>{turning=false;if(q!==curQ)return;A.notes.flip(q);refresh();fade?.cancel();A.move(tr,{opacity:0,filter:'blur(4px)'},{duration:420});}).then(()=>{turning=false;});
 }
 let turning=false,turned=null;
 const hits=ids=>ids.flatMap(i=>[...va.querySelectorAll(`[data-n~="${i}"]`)]);

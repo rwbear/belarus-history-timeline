@@ -79,34 +79,37 @@ function home(dir=1,mark=-1){
   return put(`<h2 class="vh">Тест</h2><div class="side l" role="group" aria-label="Какие даты">${S.two?pick:pick+'<hr>'+ex}</div><div class="dial" role="group"></div><div class="side r" role="group" aria-label="Как проверять">${S.two?ex:how}</div>
     <div class="told"><p class="sub"></p><h3></h3></div>
     <div class="acts"><button type="button" class="btn solid" data-main></button><div class="links"><button type="button" class="sub" data-add></button><button type="button" class="sub" data-clear>Сбросить</button><button type="button" class="sub" data-rnd>Случайный билет</button><button type="button" class="sub" data-back hidden>Назад</button></div></div>`,'home',()=>{
-    told='';w=Circle(one('.dial'),S,{say:caption,open,turned,level:i=>mem.ticket(i+1),part:i=>PART[i],total:()=>pool().length,pinned:k=>S.pins.has(k)});ui();
+    told='';told_=false;w=Circle(one('.dial'),S,{say:caption,open,turned,level:i=>mem.ticket(i+1),part:i=>PART[i],total:()=>pool().length,pinned:k=>S.pins.has(k)});ui();
     if(mark>=0)setTimeout(()=>w?.flash(mark),650);
     keys=e=>{if(!w||busy||e.target.closest?.('button')&&(e.key==='Enter'||e.key===' '))return;const d={ArrowLeft:-1,ArrowRight:1}[e.key],v={ArrowUp:1,ArrowDown:-1}[e.key];
       if(d){e.preventDefault();S.step?w.how.step(d):w[S.src].step(d);}else if(v){e.preventDefault();w.n?.step(v);}
       else if(e.key===' '){e.preventDefault();add();}else if(/^[1-5]$/.test(e.key)){S.how=e.key-1;w.how.go(S.how);ui();}else if(e.key==='Enter')open();};
   },dir);
 }
-let told='',ticks=0;
+let told='',told_=false,ticks=0;
 /* подпись под кругом: при быстрой прокрутке гаснет, чтобы не мелькать */
 function caption(n){
-  const c=one('.told');if(!w||!c)return;const f=w.speed>1;c.classList.toggle('fast',f);if(f)return;
-  const t=pool().length,k=[name(),n,t,S.step,S.how,S.src,S.exact].join('|');if(k===told)return;told=k;
+  const c=one('.told');if(!w||!c)return;const f=w.speed>1,dim_=c.classList.contains('fast')||!told_;c.classList.toggle('fast',f);if(f)return;
+  const t=pool().length,k=[name(),n,t,S.step,S.how,S.src,S.exact].join('|');if(k===told)return;told=k;told_=true;
   const cnt=!t?'подходящих дат нет':n>=t?`все ${t} ${plural(t,'дата','даты','дат')}`:`${n} из ${t} ${plural(t,'даты','дат','дат')}`;
   one('.dial').setAttribute('aria-label',`${name()}, ${S.two&&!S.step?`${t} ${plural(t,'дата','даты','дат')}`:cnt}`);
   /* на телефоне всё, кроме названия билета, уже видно на самом круге */
-  c.firstElementChild.textContent=S.two?'':`${name()} · ${cnt}`;
-  c.lastElementChild.textContent=S.step||S.two&&S.src==='p'?'':S.src==='q'?ticketName(S.q+1):S.era?`${A.periods[S.era-1]}, ${A.RANGE[S.era-1]}`:A.pack.all;
-  c.lastElementChild.classList.toggle('long',c.lastElementChild.textContent.length>150);
+  /* число на ходу просто меняется, название сменяется целиком; после быстрой прокрутки всё проступает вместе */
+  const [a,b]=[c.querySelector('.sub'),c.querySelector('h3')],set=(e,t,now)=>now||dim_?e.textContent=t:A.say(e,t),top=S.two?'':`${name()} · ${cnt}`;
+  set(a,top,a.textContent.split(' · ')[0]===name());
+  set(b,S.step||S.two&&S.src==='p'?'':S.src==='q'?ticketName(S.q+1):S.era?`${A.periods[S.era-1]}, ${A.RANGE[S.era-1]}`:A.pack.all);
+  b.classList.toggle('long',b.textContent.length>150);
   say(name(),true);ui();keep();
 }
 function ui(){
   if(!w)return;const on=(k,v)=>page.querySelectorAll(`[data-${k}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===String(v)));
   on('how',S.how);on('pick',S.pick);on('exact',+S.exact);
-  const t=pool().length,b=page.querySelector('[data-main]'),l=S.two&&!S.step?'Дальше':'Начать';if(b.textContent!==l)b.textContent=l;b.disabled=!t||S.how===4&&t<2&&(!S.two||!!S.step);
+  const t=pool().length,b=page.querySelector('[data-main]'),l=S.two&&!S.step?'Дальше':'Начать';if(b.dataset.l!==l){b.dataset.l?A.tag(b,l):b.textContent=l;b.dataset.l=l;}b.disabled=!t||S.how===4&&t<2&&(!S.two||!!S.step);
   page.querySelectorAll('[data-pick]').forEach(b=>{b.disabled=!pool(b.dataset.pick).length&&b.dataset.pick!==S.pick;});
   page.querySelectorAll('[data-exact]').forEach(b=>{b.disabled=S.how===0||S.how===4;});
-  const a=page.querySelector('[data-add]'),had=S.pins.has(here());a.textContent=had?'Убрать':'Добавить ещё';a.hidden=!!S.step||here()==='p0';
-  page.querySelector('[data-clear]').hidden=!S.pins.size||!!S.step;page.querySelector('[data-rnd]').hidden=!!S.step||S.src!=='q';page.querySelector('[data-back]').hidden=!S.step;
+  /* строка под кнопкой: что ушло, освобождает место остальным */
+  const L=page.querySelector('.links'),at=s=>L.querySelector(`[data-${s}]:not(.ghost,.said)`),a=at('add'),had=S.pins.has(here())?'Убрать':'Добавить ещё',hide={add:!!S.step||here()==='p0',clear:!S.pins.size||!!S.step,rnd:!!S.step||S.src!=='q',back:!S.step},now=had+Object.values(hide);
+  if(L.dataset.now!==now){const first=!L.dataset.now,set=()=>{for(const s in hide)at(s).hidden=hide[s];first||hide.add?a.textContent=had:A.say(a,had);};L.dataset.now=now;first?set():A.flow(L,set,{y:6});}
   if(S.two)for(const e of page.querySelectorAll('.side'))e.classList.toggle('off',!S.step);one('.told').classList.toggle('off',S.two&&!!S.step);
 }
 function turned(z){if((z==='q'||z==='p')&&S.src!==z){S.src=z;w.src();w.sync();}told='';ui();}
@@ -161,15 +164,17 @@ function step(){
   const own=keys;keys=e=>{if(own?.(e))return;if(e.key==='Enter'&&!e.target.closest?.('button,a,form')){e.preventDefault();page.querySelector('[data-next],[data-check]')?.click();}};
 }
 const ticketOf=n=>{const q=[...new Set(n.events.flatMap(e=>e.q))];return q.find(x=>S.pins.has('q'+x)||S.src==='q'&&x===S.q+1)||q[0]||0;};
+/* строка под заданием: прежняя уходит, новая приходит; та же самая стоит */
+const note=h=>{const n=one('.note');if(n._h===h)return;n._h=h;A.flow(n,()=>{n.innerHTML=h;},{y:7});};
 /* общий итог задания */
 function verdict(ok,t,more=''){
   run.done=true;const it=run.q[run.i];run.res[run.i]={ok,it};[].concat(it).forEach(n=>{if(run.how!==4){mem.mark(n,ok);if(!ok)run.miss.push(n);}});
   save();
   /* полный ответ открывается в «Вопросах», тест ждёт на месте */
   const q=run.how===4?0:ticketOf(it),link=q?`<a href="#/q/${q}/${id(it)}">Билет ${q}</a>`:'',line=[more,link].filter(Boolean).join(' · ');
-  one('.note').innerHTML=`<p><b>${t}</b>${line?'<br>'+line:''}</p>`;A.move(one('.note').firstChild,{opacity:0,transform:'translateY(7px)',filter:'blur(4px)'},{delay:120});
+  note(`<p><b>${t}</b>${line?'<br>'+line:''}</p>`);
   page.querySelector('.steps').children[run.i].className=ok?'ok':'no';
-  let b=page.querySelector('[data-check]');if(!b){b=page.querySelector('.hold');b.classList.remove('hold');b.style.visibility='';}delete b.dataset.check;b.dataset.next='';b.disabled=false;b.textContent=run.i+1<run.q.length?'Дальше':'Итог';
+  let b=page.querySelector('[data-check]');if(!b){b=page.querySelector('.hold');b.classList.remove('hold');b.style.visibility='';A.move(b,{opacity:0,transform:'translateY(7px)',filter:'blur(4px)'},{delay:120});}delete b.dataset.check;b.dataset.next='';b.disabled=false;A.tag(b,run.i+1<run.q.length?'Дальше':'Итог');
 }
 
 /* 1. Найти на шкале: одна линейка по очереди служит году, месяцу и дню */
@@ -179,13 +184,13 @@ function ruler(n){
   const t=need(n),parts=['y',...(t.m?['m']:[]),...(t.d?['d']:[])],g={y:0,m:0,d:0},NEXT={m:'Дальше: месяц',d:'Дальше: день'},NIL={m:'месяц',d:'день'};let on='',buf='',bT=0;
   let [a,b]=EDGE[n.period];a=Math.floor(a/5)*5-5;b=Math.max(b,Math.min(LAST,Math.ceil(b/5)*5+5));
   const btn=p=>page.querySelector(`[data-part="${p}"]`),next=()=>parts.slice(parts.indexOf(on)+1).find(p=>!g[p])||parts.find(p=>!g[p]);
-  const label=()=>{const b=page.querySelector('[data-check]');if(b)b.textContent=next()?NEXT[next()]:'Ответить';};
+  const label=()=>{const b=page.querySelector('[data-check]');const t=next()?NEXT[next()]:'Ответить';if(b)busy?b.textContent=t:A.tag(b,t);};
   function part(p,first){
     if(run.done||p===on)return;const was=on;on=p;buf='';const o=p==='y'?{from:a,to:b,at:g.y,label:'Год'}:p==='m'?{from:1,to:12,at:g.m||6,label:'Месяц',px:84,big:1,fmt:v=>MS[v-1]}:{from:1,to:dim(g.y,g.m||1),at:Math.min(g.d||15,dim(g.y,g.m||1)),label:'День',px:38,big:1,fmt:v=>v};
     const host=one('.tape'),old=host.firstChild,into=parts.indexOf(p)>parts.indexOf(was);tape?.drop();
-    const neu=document.createElement('div');neu.className='tape';host.replaceWith(neu);if(!g[p])g[p]=o.at;
-    tape=Tape.mount(neu,{...o,pick:v=>{if(run?.done)return;g[p]=v;btn(p).textContent=p==='m'?MON[v-1]:v;btn(p).classList.remove('nil');if(p==='m'&&g.d>dim(g.y,v)){g.d=dim(g.y,v);btn('d').textContent=g.d;}}});
-    page.querySelectorAll('[data-part]').forEach(b=>b.classList.toggle('on',b.dataset.part===p));label();
+    const neu=document.createElement('div');neu.className='tape';host.replaceWith(neu);if(!g[p])g[p]=o.at;let turn=true;
+    tape=Tape.mount(neu,{...o,pick:v=>{if(run?.done)return;g[p]=v;const t=p==='m'?MON[v-1]:v;turn&&!first?A.say(btn(p),t):btn(p).textContent=t;btn(p).classList.remove('nil');if(p==='m'&&g.d>dim(g.y,v)){g.d=dim(g.y,v);btn('d').textContent=g.d;}}});
+    page.querySelectorAll('[data-part]').forEach(b=>b.classList.toggle('on',b.dataset.part===p));label();turn=false;
     if(first)tape.enter();
     else if(!calm.matches){ /* деление раскрывается в более мелкую шкалу */
       neu.firstChild.animate([{transform:`scaleX(${into?.12:2.6})`,opacity:0,filter:'blur(5px)'},{transform:'none',opacity:1,filter:'none'}],{duration:460,easing:EASE});
@@ -198,7 +203,7 @@ function ruler(n){
     g[on]=tape.at;const x=next();if(x){part(x);return;}
     const tol=t.y<1800?3:0,dy=g.y-t.y,okY=Math.abs(dy)<=tol,okM=!t.m||okY&&g.m===t.m,okD=!t.d||okM&&g.d===t.d,ok=okY&&okM&&okD;
     const bad=!okY?'y':!okM?'m':!okD?'d':'y';if(on!==bad)part(bad);run.done=true;const mine=show({y:g.y,m:t.m&&g.m,d:t.d&&g.d});one('.whole').classList.add('done');
-    const truth={y:t.y,m:MON[t.m-1],d:t.d};parts.forEach((p,i)=>{const e=btn(p);e.disabled=true;if(e.textContent===String(truth[p]))return;e.textContent=truth[p];A.move(e,{opacity:0,transform:'translateY(10px)',filter:'blur(8px)'},{duration:460,delay:i*50});});
+    const truth={y:t.y,m:MON[t.m-1],d:t.d};parts.forEach(p=>{const e=btn(p);e.disabled=true;A.say(e,truth[p]);});
     tape.show(t[bad],bad==='y'?[...new Set(run.all.filter(m=>m.period===n.period).map(m=>m.year))]:[]);
     const late=v=>v>0?'позже':'раньше',far=Math.abs(dy);
     const msg=ok?(dy?`Почти: ${far} ${plural(far,'год','года','лет')}`:'Точно'):!okY?`На ${far} ${plural(far,'год','года','лет')} ${late(dy)}`:!okM?'Год верный, месяц — нет':`Год и месяц верные, день ${late(g.d-t.d)} на ${Math.abs(g.d-t.d)}`;
@@ -244,9 +249,9 @@ function write(n){
     const i=page.querySelector('.write input');i.oninput=e=>dots(i,t,e);i.focus({preventScroll:true});box('.write',r=>({x:r.left+r.width/2,y0:r.top+18,y1:r.bottom-18}));busy=false;
     page.querySelector('.write').onsubmit=e=>{e.preventDefault();page.querySelector('[data-next],[data-check]')?.click();};});
   run.check=()=>{const i=page.querySelector('.write input'),v=read(i.value),nudge=()=>{if(!calm.matches)i.animate([{transform:'none'},{transform:'translateX(-5px)'},{transform:'translateX(4px)'},{transform:'none'}],{duration:260});i.focus();};
-    if(!v.y||v.y<100&&t.y<1900){nudge();if(i.value.trim())one('.note').innerHTML='<p>Нужен год</p>';return;}
+    if(!v.y||v.y<100&&t.y<1900){nudge();if(i.value.trim())note('<p>Нужен год</p>');return;}
     /* дата неполная: это не ошибка, просим дописать */
-    if(t.m&&!v.m||t.d&&!v.d){nudge();one('.note').innerHTML=`<p>Нужен ещё ${t.d&&!v.d?(v.m?'день':'день и месяц'):'месяц'}</p>`;return;}
+    if(t.m&&!v.m||t.d&&!v.d){nudge();note(`<p>Нужен ещё ${t.d&&!v.d?(v.m?'день':'день и месяц'):'месяц'}</p>`);return;}
     if(v.y<100&&t.y>=1900)v.y+=v.y>LAST%100?1900:2000;const okY=v.y===t.y,ok=okY&&(!t.m||v.m===t.m)&&(!t.d||v.d===t.d);i.readOnly=true;i.blur();
     verdict(ok,ok?'Верно':okY&&t.m?(v.m===t.m?'Год и месяц верные, день — нет':'Год верный, остальное — нет'):'Неверно',esc(full(n.date)));};
 }
@@ -259,7 +264,7 @@ function order(set){
     /* позже — только если это видно из того, что известно: «1918» и «март 1918» стоят в любом порядке */
     const later=(a,b)=>{const x=when(a),y=when(b);return x.y!==y.y?x.y>y.y:!!x.m&&!!y.m&&(x.m!==y.m?x.m>y.m:!!x.d&&!!y.d&&x.d>y.d);},off=now.map((n,i)=>now.some((m,j)=>i<j?later(n,m):later(m,n)));
     const ok=!off.some(Boolean),right=ok?good.map(()=>true):good.map((n,i)=>now[i]===n||!off[now.indexOf(n)]);if(ok)good.splice(0,good.length,...now);run.done=true;
-    slide(ul,()=>{good.forEach((n,i)=>{const e=li.find(e=>e.dataset.id===id(n));ul.append(e);e.firstChild.classList.toggle('good',right[i]);if(!right[i])run.miss.push(n);});ul.classList.add('done');ul.closest('.quest')?.classList.add('done');},620);
+    slide(ul,()=>{const l=good.map(n=>li.find(e=>e.dataset.id===id(n)));ul.append(...l);/* переставленная строка начинает заново: без этого дата появилась бы сразу */ul.offsetWidth;good.forEach((n,i)=>{l[i].firstChild.classList.toggle('good',right[i]);if(!right[i])run.miss.push(n);});ul.classList.add('done');ul.closest('.quest')?.classList.add('done');},620);
     ul.querySelectorAll('b').forEach(b=>b.removeAttribute('aria-hidden'));
     verdict(ok,ok?'Верный порядок':`На своих местах ${right.filter(Boolean).length} из ${right.length}`);};
 }

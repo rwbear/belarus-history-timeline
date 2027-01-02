@@ -121,21 +121,64 @@ const EASE='cubic-bezier(.22,1,.36,1)';
 A.EASE=EASE;
 const still=()=>A.calm.matches;
 A.move=(el,from,opt={})=>still()?null:el.animate([{...from},{opacity:1,transform:'none',filter:'none'}],{duration:380,easing:EASE,fill:'backwards',...opt});
-/* старое уходит, новое приходит с небольшим сдвигом по очереди */
+/* ---- ничего не прыгает ----
+   Всё, что стоит вокруг el, доезжает до нового места от того, где его видно сейчас:
+     const go=A.around(el); ...высота или ширина el меняется...; go()
+   own — дети el, за которыми тоже надо следить. Страница стала короче и сдвинулась — это учтено.
+   Повторный вызов на ходу подхватывает движение. A.swap, A.flow и A.say делают это сами */
+const box4=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height];},near=([,y,,h])=>y<innerHeight+200&&y+h>-200;
+A.around=(el,own=[])=>{
+  if(still()||!el.isConnected)return ()=>{};
+  const was=new Map(),add=e=>{if(!was.has(e)&&!e.matches('.ghost,.said,script'))was.set(e,box4(e));};own.forEach(add);
+  for(let e=el;e&&e.tagName!=='MAIN'&&e!==document.body;e=e.parentElement)for(const s of e.parentElement?.children||[])if(s!==e)add(s);
+  return ()=>{
+    const l=[...was].filter(([e])=>e.isConnected);for(const [e] of l)for(const a of e.getAnimations())if(a.id==='slide')a.cancel();
+    for(const [e,o,r] of l.map(([e,o])=>[e,o,box4(e)])){const x=o[0]-r[0],y=o[1]-r[1];
+      if(!o[2]&&!o[3]||!r[2]&&!r[3]||Math.abs(x)<.5&&Math.abs(y)<.5||!near(o)&&!near(r))continue;
+      e.animate([{transform:`translate(${x}px,${y}px)`},{transform:'none'}],{duration:460,easing:EASE,fill:'backwards'}).id='slide';}
+  };};
+/* change() добавляет, убирает, прячет и показывает детей box: ушедшее гаснет там, где стояло, оставшееся занимает его место,
+   новое приходит. Срабатывает сразу, поэтому нажимать можно с любой скоростью. come:false — новое приходит само */
+A.flow=(box,change,{y=8,come=true}={})=>{
+  if(still()||!box.getClientRects().length){change();return;}
+  const kids=[...box.children].filter(e=>!e.matches('.ghost,.said')),was=new Map(kids.map(e=>[e,[box4(e),getComputedStyle(e).opacity,getComputedStyle(e).display]])),there=e=>{const r=was.get(e)?.[0];return !!r&&!!(r[2]||r[3]);},go=A.around(box,kids);
+  change();go();
+  if(come)[...box.children].filter(e=>!there(e)&&!e.matches('.ghost,.said')&&e.getClientRects().length).slice(0,14).forEach((e,i)=>A.move(e,{opacity:0,transform:`translateY(${y}px)`,filter:'blur(4px)'},{delay:60+i*28}));
+  const gone=kids.filter(e=>there(e)&&near(was.get(e)[0])&&(e.parentElement!==box||!e.getClientRects().length)).slice(0,14);if(!gone.length)return;
+  const b=box4(box),s=getComputedStyle(box);if(s.position==='static')box.style.position='relative';
+  for(const e of gone){const [r,o,d]=was.get(e),g=e.cloneNode(true);g.hidden=false;g.inert=true;g.classList.add('ghost');g.setAttribute('aria-hidden','true');g.removeAttribute('id');
+    Object.assign(g.style,{display:d,position:'absolute',margin:0,left:r[0]-b[0]+box.scrollLeft+'px',top:r[1]-b[1]+box.scrollTop+'px',width:r[2]+'px',height:r[3]+'px',pointerEvents:'none'});
+    box.append(g);g.animate([{opacity:o},{opacity:0,transform:`translateY(${-y}px)`,filter:'blur(4px)'}],{duration:170,easing:'ease-in',fill:'forwards'}).onfinish=()=>g.remove();}
+};
+/* старое уходит, новое приходит с небольшим сдвигом по очереди. Уходят сами части, а не то, в чём они лежат:
+   сдвинутый предок увёл бы за собой и то, что закреплено на экране */
 const turns=new WeakMap();
 A.swap=async(el,change,{x=0,y=8}={})=>{
-  const my=(turns.get(el)||0)+1;turns.set(el,my);
+  const my=(turns.get(el)||0)+1;turns.set(el,my);let o=[];
   if(!still()&&el.childElementCount){
     el.inert=true;
-    const o=el.animate([{opacity:1,transform:'none',filter:'none'},{opacity:0,transform:`translate(${-x}px,${-y}px)`,filter:'blur(4px)'}],{duration:130,easing:'ease-in',fill:'forwards'});
-    await o.finished.catch(()=>{});o.cancel();
-    if(turns.get(el)!==my)return false;
+    o=[...el.children].map(c=>c.animate([{},{opacity:0,transform:`translate(${-x}px,${-y}px)`,filter:'blur(4px)'}],{duration:130,easing:'ease-in',fill:'forwards'}));
+    await Promise.all(o.map(a=>a.finished.catch(()=>{})));
+    if(turns.get(el)!==my){o.forEach(a=>a.cancel());return false;}
   }
-  el.inert=false;change();
+  const go=A.around(el);o.forEach(a=>a.cancel());el.inert=false;change();go();
   [...el.children].filter(c=>!c.hidden).flatMap(c=>c.hasAttribute('data-each')?[...c.children]:[c]).slice(0,14)
     .forEach((c,i)=>A.move(c,{opacity:0,transform:`translate(${x}px,${y}px)`,filter:'blur(4px)'},{delay:i*28}));
   return true;};
-A.say=(el,text)=>{if(el.textContent===text)return;el.textContent=text;A.move(el,{opacity:0,transform:'translateY(7px)',filter:'blur(3px)'},{duration:320});};
+/* строка меняется: старая уходит вверх, новая встаёт на её место; стала длиннее или короче — соседи подвинутся */
+A.say=(el,text)=>{
+  text=String(text);const before=el.textContent;if(before===text)return;const p=el.parentElement;
+  if(still()||!el.isConnected||!el.getClientRects().length){el.textContent=text;return;}
+  const c=getComputedStyle(el),at={opacity:c.opacity,transform:c.transform,filter:c.filter};p.querySelectorAll(':scope>.said').forEach(o=>o.of===el&&o.remove());
+  if(before){
+    const r=box4(el),old=el.cloneNode(true);old.of=el;old.removeAttribute('id');old.classList.add('said');old.setAttribute('aria-hidden','true');old.tabIndex=-1;
+    if(getComputedStyle(p).position==='static')p.style.position='relative';
+    Object.assign(old.style,{position:'absolute',left:el.offsetLeft+'px',top:el.offsetTop+'px',width:r[2]+1+'px',margin:0,pointerEvents:'none'});
+    p.append(old);old.animate([at,{opacity:0,transform:'translateY(-7px)',filter:'blur(3px)'}],{duration:170,easing:'cubic-bezier(.3,0,.7,.7)',fill:'forwards'}).onfinish=()=>old.remove();}
+  const go=A.around(el);el.getAnimations().forEach(a=>a.id!=='slide'&&a.cancel());el.textContent=text;go();
+  A.move(el,{opacity:0,transform:'translateY(7px)',filter:'blur(3px)'},{duration:320,delay:before?70:0});};
+/* подпись на кнопке: сама кнопка стоит на месте */
+A.tag=(b,text)=>{let s=b.querySelector(':scope>span:not(.said)');if(!s){s=document.createElement('span');s.textContent=b.textContent;b.replaceChildren(s);}A.say(s,text);};
 /* подпись под названием меняется целиком и одним движением: старая строка уходит, новая встаёт на её место.
    Направление то же, что у перехода; прерванная смена продолжается с того места, где была */
 A.caption=(sec,now,dir)=>{
