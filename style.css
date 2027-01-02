@@ -554,7 +554,8 @@ body[data-view=q] .veil-top{display:none}
 .wh-sec,.wh-edge{position:absolute;left:var(--cx);top:var(--cy);transform-origin:0 0;will-change:transform;pointer-events:none}
 .wh-sec{font-size:12px;line-height:16px;font-weight:400;letter-spacing:.02em;color:var(--t3);white-space:nowrap;transition:color .4s}
 .wh-sec.on{color:var(--t2)}
-.wh-edge{width:26px;height:1px;background:var(--line2)}
+.wh-edge{width:26px;height:1px;background:var(--line2);transition:background .25s}
+.wh-edge.lit,.wh-edge.lit::after{background:var(--t)}
 .wh-edge::after{content:"";position:absolute;right:-2.5px;top:-2px;width:5px;height:5px;border-radius:50%;background:var(--t2)}
 /* имя, через которое проходит луч */
 .wh-core text.mid{fill:var(--t);transition-duration:.12s}

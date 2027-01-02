@@ -13,6 +13,9 @@ const idsOf=e=>(e.dataset.e||'').split(' ').filter(Boolean),inText=b=>new Set([.
 /* событие таким, какое оно сейчас: с тем, что уже поправлено, но ещё не записано */
 const ev=id=>{const e=A.byId.get(id),x=ed.ev[id];return x?{l:2,...e,id,...x}:e;};
 
+/* телефон и планшет: лента уходит, под текстом сразу клавиатура. То же условие — в notes.css */
+const small=matchMedia('not all and (min-width:900px) and (min-height:520px), (hover:none)'),vv=window.visualViewport;
+
 /* ---- каретка: номер знака внутри абзаца ---- */
 function caret(block,end=true){const s=getSelection();if(!s.rangeCount)return -1;const r=s.getRangeAt(0),c=end?r.endContainer:r.startContainer,o=end?r.endOffset:r.startOffset;if(!block.contains(c))return -1;const q=document.createRange();q.selectNodeContents(block);q.setEnd(c,o);return q.toString().length;}
 function place(block,n){const w=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);let t,last=null;while((t=w.nextNode())){last=t;if(n<=t.length){getSelection().collapse(t,n);return;}n-=t.length;}if(last)getSelection().collapse(last,last.length);else getSelection().collapse(block,0);}
@@ -33,7 +36,7 @@ function enter(x,y){
   const q=A.ans.q,rec=N.get(q),on=rec&&!rec.off?rec:null;
   for(const d of b.querySelectorAll('.dt')){d.dataset.o=d.textContent;d.removeAttribute('role');d.removeAttribute('tabindex');}
   va.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
-  b.contentEditable='true';b.spellcheck=false;b.classList.add('editing');ed=b;A.held=true;va.dataset.look='focus';va.classList.add('edits');
+  b.contentEditable='true';b.spellcheck=false;b.classList.add('editing');ed=b;A.held=true;va.dataset.look='focus';va.classList.add('edits','low');clearTimeout(lowT);
   /* что было в начале: с этим сравнивается всё, что изменится */
   ed.q=q;ed.ev={};for(const id in on?.ev||{})ed.ev[id]={...on.ev[id]};ed.keep=new Set(on?.keep||[]);ed.rec=on;
   ed.was=new Map();ed.old=new Set();
@@ -46,13 +49,13 @@ function enter(x,y){
   const line=document.createElement('i');line.className='ed-line';va.querySelector('.ans').append(line);ed.line=line;
   const r=x===undefined?null:document.caretRangeFromPoint?.(x,y);b.focus({preventScroll:true});
   if(r&&b.contains(r.startContainer)){getSelection().removeAllRanges();getSelection().addRange(r);}else place(b.querySelector(BLOCK),0);
-  focus();A.words.load();
+  focus();A.words.load();room();
 }
 function leave(){
-  if(!ed)return;A.beads.open(track(),null);clearTimeout(timer);typing=false;
+  if(!ed)return;A.beads.open(track(),null);clearTimeout(timer);hint(null);typing=false;
   if(ed.dirty)for(const b of blocks())if(changed(b))scan(b,true);
   const b=ed,q=b.q,rec=b.dirty?collect():null;ed=null;cur=null;
-  b.removeAttribute('contenteditable');b.classList.remove('editing');va.classList.remove('edits');
+  b.removeAttribute('contenteditable');b.classList.remove('editing');va.classList.remove('edits');if(!carry)va.classList.remove('low');
   b.querySelectorAll('.cur').forEach(e=>e.classList.remove('cur'));const l=b.line;l.style.opacity=0;setTimeout(()=>l.remove(),250);
   b.querySelectorAll('.dt.seed').forEach(e=>e.replaceWith(...e.childNodes));b.normalize();
   for(const s of b.querySelectorAll('span.dt')){s.setAttribute('role','button');s.tabIndex=0;}
@@ -83,7 +86,7 @@ function focus(){
   const from=cur;cur?.classList.remove('cur');cur=b;b.classList.add('cur');lineUp();
   if(from?.isConnected&&ed.dirty&&changed(from))scan(from,true);
 }
-function lineUp(){if(!ed||!cur?.isConnected)return;const o=va.querySelector('.ans').getBoundingClientRect(),r=cur.getBoundingClientRect(),q=ed.getBoundingClientRect(),l=ed.line;l.style.cssText=`left:${q.left-o.left-(innerWidth<900?12:22)}px;height:${r.height-6}px;transform:translateY(${r.top-o.top+3}px)`;}
+function lineUp(){if(!ed||!cur?.isConnected)return;const o=va.querySelector('.ans').getBoundingClientRect(),r=cur.getBoundingClientRect(),q=ed.getBoundingClientRect(),l=ed.line;l.style.cssText=`left:${q.left-o.left-(innerWidth<900?12:22)}px;height:${r.height-6}px;transform:translateY(${r.top-o.top+3}px)`;hint();}
 document.addEventListener('selectionchange',()=>{if(ed)focus();});
 addEventListener('resize',lineUp);
 
@@ -183,16 +186,27 @@ function strip(fresh=[]){
     for(const x of tr.querySelectorAll('.bye'))tr.append(x);
     tr.style.setProperty('--n',order.length);tr.style.setProperty('--x',tr.querySelector('li.open:not(.bye)')?.style.getPropertyValue('--m')||0);
   },{wait:leaving.length?130:0,by:by<0?0:by});
+  hint(order.map(o=>o.li).filter(x=>x._warn));
   for(const [li,{t,s,id}] of joined){if(li.classList.contains('many'))A.beads.open(tr,li,[id]);light(t.node,li,s.isNew,A.beads.dot(li,id));}
 }
-function calmDown(x,stay){if(!x._warn)return;clearTimeout(x._warn);x._warn=0;x.onclick=null;x.classList.remove('warn');if(!stay){x._pass=false;A.say(x.querySelector('span'),x._was);}}
+function calmDown(x,stay){if(!x._warn)return;clearTimeout(x._warn);x._warn=0;x.onclick=null;x.classList.remove('warn');if(tip?.of.includes(x))hint(tip.of.filter(y=>y!==x));if(!stay){x._pass=false;A.say(x.querySelector('span'),x._was);}}
+/* ленты на телефоне не видно, поэтому о важной дате говорит строка под абзацем, из которого она ушла */
+let tip=null;
+function hint(of=tip?.of){
+  if(!of?.length||!small.matches){const t=tip;tip=null;if(t){t.style.pointerEvents='none';A.calm.matches?t.remove():t.animate([{},{opacity:0,filter:'blur(4px)'}],{duration:200,fill:'forwards'}).onfinish=()=>t.remove();}return;}
+  if(!tip){tip=document.createElement('button');tip.type='button';tip.className='ed-tip';tip.tabIndex=-1;tip.textContent='Важная дата. Вернуть';const t=tip;t.onclick=e=>{e.stopPropagation();for(const x of t.of)restore(x);};va.querySelector('.ans').append(t);
+    if(!A.calm.matches)t.animate([{opacity:0,filter:'blur(4px)',translate:'0 -6px'},{}],{duration:280,easing:'ease-out'});}
+  tip.of=of;if(!cur?.isConnected)return;const o=va.querySelector('.ans').getBoundingClientRect(),r=cur.getBoundingClientRect();tip.style.transform=`translateY(${(r.bottom-o.top+4).toFixed(1)}px)`;
+}
 const center=li=>A.beads.center(li);
 /* дата понята: свет проходит по ней в тексте, уходит вниз и зажигает точку на ленте */
 function light(s,e,isNew,dot){
-  center(e);if(A.calm.matches)return;
+  if(!small.matches)center(e);if(A.calm.matches)return;
   s.classList.add('glow');setTimeout(()=>s.classList.remove('glow'),1100);
   if(isNew){e.firstChild.animate([{opacity:0,filter:'blur(6px)'},{opacity:0,filter:'blur(6px)',offset:.62},{}],{duration:1250,easing:'ease-out'});dot.animate([{transform:'scale(0)'},{transform:'scale(0)',offset:.6},{transform:'scale(2.1)',background:'var(--t)',offset:.74},{}],{duration:1250});}
   const r=s.getBoundingClientRect(),y=r.bottom-1,T=900,line=va.querySelector('.strip-line');if(y<0||y>innerHeight)return;
+  /* ленты не видно: свет проходит под датой и гаснет на ней же */
+  if(small.matches){Light.run({y:y-50,h:100,ms:640,draw:(q,p)=>{if(!s.isConnected)return;const a=Math.min(1,q/.5),e=1-(1-a)**3,f=Math.max(0,(q-.5)/.5),b=s.getBoundingClientRect();p.move(b.bottom-51);p.beam(b.left,b.left+b.width*e,b.bottom-1,{o:.9*(1-f)**2,from:.15+.5*f,w:1.6,glow:.7});}});return;}
   Light.run({y:y-120,h:240,ms:T,draw:(q,p)=>{
     if(!dot.isConnected)return;
     const a=Math.min(1,q/.3),z=Math.max(0,(q-.3)/.5),m=z<1?z*z*(3-2*z):1,f=Math.max(0,(q-.8)/.2),L=line.getBoundingClientRect().top+.5,d=dot.getBoundingClientRect(),X=d.left+d.width/2;
@@ -265,7 +279,7 @@ va.addEventListener('beforeinput',e=>{
 function spill(){const s=el(getSelection().anchorNode)?.closest('.editing .dt');if(!s)return;const o=s.dataset.o||'',t=s.textContent;
   if(t.length<=o.length||!t.startsWith(o)||/^\d/.test(t.slice(o.length)))return;const x=document.createTextNode(t.slice(o.length)),c=caret(cur);s.textContent=o;s.after(x);if(c>=0)place(cur,c);}
 function touched(quick){
-  if(!ed)return;ed.dirty=true;focus();trace();lineUp();clearTimeout(timer);
+  if(!ed)return;ed.dirty=true;focus();trace();lineUp();reveal();clearTimeout(timer);
   timer=setTimeout(()=>{if(!ed)return;if(typing){touched();return;}for(const b of blocks())if(b===cur||!ed.was.has(b.dataset.k)&&!b._ids)scan(b,b!==cur);strip();draft();},quick?900:650);
 }
 /* пауза — и набранное уже записано, даже если вкладку закроют */
@@ -276,6 +290,45 @@ va.addEventListener('input',()=>{if(!ed)return;focus();if(cur&&!typing)spill();t
 va.addEventListener('paste',e=>{if(!ed)return;e.preventDefault();const l=e.clipboardData.getData('text/plain').split(/\r?\n+/).map(s=>s.replace(/\s+/g,' ')).filter((s,i,a)=>s.trim()||a.length===1);if(!l.length)return;snap('paste');ed.kind='';
   l.forEach((s,i)=>{if(i)split();type(l.length>1?s.trim():s);});touched();});
 for(const t of ['dragover','drop'])va.addEventListener(t,e=>{if(ed)e.preventDefault();});
+
+/* ---- клавиатура телефона ----
+   Видимая часть экрана — visualViewport. Под текстом добавляется столько места, сколько закрыла клавиатура: последние строки тоже можно поднять.
+   Строка с кареткой подводится, только когда она ушла за край, и сразу с запасом: иначе экран ехал бы на каждой строке */
+let roomT=0,pad=0,lowT=0;
+const shut=()=>vv?Math.max(0,Math.round(document.documentElement.clientHeight-vv.height)):0;
+function caretBox(){
+  const s=getSelection();if(!s.rangeCount)return null;const r=s.getRangeAt(0).cloneRange();r.collapse(false);let b=[...r.getClientRects()].at(-1);if(b?.height)return b;
+  if(r.startContainer.nodeType===3&&r.startOffset){r.setStart(r.startContainer,r.startOffset-1);b=[...r.getClientRects()].at(-1);if(b?.height)return b;}
+  return cur?.getBoundingClientRect()||null;
+}
+function reveal(){
+  if(!ed||!small.matches||vv&&vv.scale>1.05)return;const c=caretBox();if(!c)return;
+  const top=vv?vv.offsetTop:0,h=vv?vv.height:innerHeight,a=Math.max(top+20,document.querySelector('.top').getBoundingClientRect().bottom+8),z=top+h;
+  const by=c.bottom>z-20?c.bottom-(z-Math.min(104,h*.3)):c.top<a?c.top-a-28:0;
+  if(Math.abs(by)>1)A.scroll(scrollY+by,true);
+}
+function room(){
+  clearTimeout(roomT);if(!small.matches&&!pad)return;
+  /* клавиатура выезжает в несколько шагов: место даётся сразу, а строка подводится, когда она встала */
+  const k=ed&&!(vv?.scale>1.05)?shut():0;
+  if(k>pad&&k>100){pad=k;va.style.setProperty('--kb',k+'px');}
+  roomT=setTimeout(()=>{
+    if(ed){if(shut()>100)reveal();return;}if(!pad||shut()>100)return;
+    /* место под клавиатурой больше не нужно; если страница стоит в нём, сначала она плавно возвращается */
+    const max=document.documentElement.scrollHeight-pad-innerHeight,off=()=>{if(ed)return;pad=0;va.style.removeProperty('--kb');};
+    if(scrollY>max&&document.body.dataset.view==='a'){A.scroll(Math.max(0,max),true);roomT=setTimeout(off,A.calm.matches?0:560);}else off();
+  },ed?140:260);
+}
+vv?.addEventListener('resize',room);
+/* клавиатуру убрали галочкой — правка окончена, лента возвращается */
+va.addEventListener('focusout',()=>{const b=ed;if(!b||!small.matches)return;setTimeout(()=>{if(ed===b&&document.hasFocus()&&!document.hidden&&document.activeElement!==b&&!document.querySelector('.mpan.on'))leave();},120);});
+/* пока меняются версии ответа, клавиатуру держит незаметное поле: иначе она закрылась бы и открылась снова */
+let keep=null;
+function hold(){
+  if(!small.matches)return;keep=document.createElement('input');keep.className='ed-keep';keep.tabIndex=-1;keep.setAttribute('aria-hidden','true');keep.autocomplete='off';keep.style.top=(vv?vv.offsetTop+vv.height/2:innerHeight/2)+'px';document.body.append(keep);keep.focus({preventScroll:true});
+  clearTimeout(lowT);lowT=setTimeout(free,2200);
+}
+function free(){clearTimeout(lowT);keep?.remove();keep=null;if(!ed)va.classList.remove('low');}
 
 /* ---- жесты ---- */
 addEventListener('contextmenu',e=>{
@@ -289,16 +342,16 @@ va.addEventListener('touchend',e=>{const m=lp;if(!m)return;clearTimeout(m.t);lp=
 va.addEventListener('touchcancel',()=>{if(lp){clearTimeout(lp.t);if(lp.on)A.held=false;}lp=null;va.classList.remove('near');});
 /* нажали на заголовок посреди правки: текст сменяется другой версией, и правка продолжается в ней */
 let carry=false;
-addEventListener('pointerdown',e=>{carry=false;if(ed&&!e.button&&!e.target.closest('.editing,.strip,.menu')){carry=!!e.target.closest('#flip');leave();}},true);
-va.addEventListener('click',e=>{if(carry&&e.target.closest('#flip'))start();carry=false;});
+addEventListener('pointerdown',e=>{carry=false;if(ed&&!e.button&&!e.target.closest('.editing,.strip,.menu,.ed-tip')){carry=!!e.target.closest('#flip');if(carry)hold();leave();}},true);
+va.addEventListener('click',e=>{if(carry)e.target.closest('#flip')?start():free();carry=false;});
 /* пока версии сменяются, правка ждёт: она относится к той, что появится */
-function start(x,y){const f=A.ans.turned;f?f.then(()=>start(x,y)):enter(x,y);}
+function start(x,y){const f=A.ans.turned;if(f)f.then(()=>start(x,y));else{enter(x,y);if(keep)free();}}
 /* лента под рукой, а каретка остаётся в тексте */
-va.addEventListener('mousedown',e=>{if(ed&&e.target.closest('.strip'))e.preventDefault();});
+va.addEventListener('mousedown',e=>{if(ed&&e.target.closest('.strip,.ed-tip'))e.preventDefault();});
 addEventListener('keydown',e=>{if(!ed)return;
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();leave();return;}
   if((e.ctrlKey||e.metaKey)&&!e.altKey){const k=e.code;if(k==='KeyZ'||k==='KeyY'){e.preventDefault();k==='KeyY'||e.shiftKey?back(ed.redo,ed.undo):back(ed.undo,ed.redo);}else if(k==='KeyB'||k==='KeyI'||k==='KeyU')e.preventDefault();}
   e.stopPropagation();},true);
-addEventListener('hashchange',()=>leave());
+addEventListener('hashchange',()=>{leave();if(keep)free();});
 C.editing=()=>!!ed;C.leave=leave;
 })();

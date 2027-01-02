@@ -14,6 +14,7 @@
 .set .lit{position:absolute;top:22px;height:0;transition:transform .44s cubic-bezier(.3,0,.1,1);will-change:transform}
 .set .lit .sg{opacity:1}
 .set.chosen>.sg{opacity:.1}
+.set .ray{height:1px;background:var(--t);opacity:0;transform-origin:0 50%}
 .set .lead{height:1px;background:var(--line2);transform-origin:0 50%}
 .wh-text,.wh-row>b,.mark,.wh-row small,.wh-core .disc,.wh-hub{transition:opacity .28s,stroke .3s}
 .setting .wh-row:not(.on) .wh-text{opacity:.3}
@@ -39,6 +40,15 @@
 .strip-track li.warn i{background:var(--t);animation:warn 1s ease-in-out infinite alternate}
 .strip-track li.warn span{color:var(--t);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 @keyframes warn{to{transform:scale(1.8)}}
+/* телефон: на время правки лента уходит за нижний край и возвращается, когда клавиатура закрылась */
+@media not all and (min-width:900px) and (min-height:520px), (hover:none){
+  .ans{padding-bottom:calc(var(--strip) + 110px + env(safe-area-inset-bottom) + var(--kb,0px))}
+  .strip{transition:transform .46s var(--ease) .16s,visibility 0s .16s}
+  .low .strip{transform:translate3d(0,calc(100% + 124px),0);visibility:hidden;pointer-events:none;transition:transform .34s cubic-bezier(.5,0,.75,.4),visibility 0s .34s}
+}
+.ed-tip{position:absolute;left:12px;top:0;z-index:2;min-height:36px;padding:0 14px;border-radius:18px;background:var(--bg);border:1px solid var(--line2);color:var(--t);font-size:13px;line-height:1;white-space:nowrap}
+.ed-tip::after{content:"";position:absolute;inset:-6px}
+.ed-keep{position:fixed;left:0;width:1px;height:20px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none}
 /* меню */
 .top{z-index:22;pointer-events:none}.top .brand{flex:0 1 auto;margin-right:auto;pointer-events:auto}
 .menu{position:relative;width:44px;height:44px;margin-right:-10px;flex:none;pointer-events:auto}

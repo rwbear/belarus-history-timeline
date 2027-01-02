@@ -81,24 +81,26 @@ function mount(host,o){
 
   /* ---- рисунок одного положения ---- */
   /* slip — на сколько тем кольцо разделов сдвинуто относительно обода. Это отдельная добавка: обод может крутиться, пока она уходит */
-  let slip=0,slipR=0,stuck=false;
+  /* lean — то же для внутреннего диска, в градусах; twist узнаёт, сколько диску осталось до места, куда его позвала line() */
+  let slip=0,lean=0,goal=0,slipR=0,rush=1,stuck=false,twist=null;
   const away=at=>{let d=mod(at-p,N);return d>N/2?d-N:d;};
   function rings(){
     const rot=-p*PITCH;
-    for(const d of discs)d.el.style.transform=`rotate(${mod(rot*d.m+(d===band?(slip+ent.ring)*PITCH:ent.disc),360).toFixed(3)}deg)`;
+    for(const d of discs)d.el.style.transform=`rotate(${mod(rot*d.m+(d===band?(slip+ent.ring)*PITCH:ent.disc+lean),360).toFixed(3)}deg)`;
+    twist?.(lean-goal);
     for(const t of tags){
       const d=away(t.at)+slip+ent.ring,on=Math.abs(d)<reach+1.5;if(on!==t.on){t.on=on;t.e.hidden=!on;}
       if(on)t.e.style.transform=`rotate(${(d*PITCH).toFixed(3)}deg) translate3d(${t.q}px,0,0) ${t.name?'rotate(90deg) translate(-50%,-50%)':'translate(0,-50%)'}`;
     }
   }
-  function slide(to,ms){
-    cancelAnimationFrame(slipR);slipR=0;if(slip===to)return;if(!ms||calm.matches){slip=to;rings();return;}
-    const from=slip;let t0=0;
-    slipR=requestAnimationFrame(function f(t){t0=t0||t-8;const x=unit((t-t0)/ms),e=x<.5?4*x*x*x:1-4*(1-x)**3;slip=x<1?from+(to-from)*e:to;rings();slipR=x<1?requestAnimationFrame(f):0;});
+  function slide(to,ms,tilt=0){
+    cancelAnimationFrame(slipR);slipR=0;rush=1;if(slip===to&&lean===tilt)return;if(!ms||calm.matches){slip=to;lean=tilt;rings();return;}
+    const from=slip,was=lean;let last=0,x=0;
+    slipR=requestAnimationFrame(function f(t){x=unit(x+(last?Math.min(50,t-last):8)*rush/ms);last=t;const e=x<.5?4*x*x*x:1-4*(1-x)**3;slip=x<1?from+(to-from)*e:to;lean=x<1?was+(tilt-was)*e:tilt;rings();slipR=x<1?requestAnimationFrame(f):0;});
   }
   /* ближайшее имя своего раздела */
   const mine=()=>secs.filter(t=>{const g=groups[t.g];return now>=g.from&&now<=g.to;}).reduce((a,b)=>Math.abs(away(b.at)+slip)<Math.abs(away(a.at)+slip)?b:a);
-  function loose(ms=420){stuck=false;for(const t of secs)t.e.classList.remove('mid');slide(0,ms);}
+  function loose(ms=420){stuck=false;for(const t of secs)t.e.classList.remove('mid');for(const t of tags)t.e.classList.remove('lit');slide(0,ms);}
   /* ---- появление ----
      Механизм просыпается изнутри наружу: загорается центр, доворачивается и встаёт внутренний диск, навстречу ему — кольцо разделов,
      последним — обод с темами, и по его краю расходится заряд. Всё это добавки к настоящему положению, которое верно с первого кадра:
@@ -164,7 +166,7 @@ function mount(host,o){
   const angle=e=>Math.atan2(e.clientY-cy,Math.max(40,e.clientX-cx))/RAD/PITCH;
   function go(i,quick){
     let d=mod(i-(aim??p),N);if(d>N/2)d-=N;aim=Math.round((aim??p)+d);const far=Math.abs(aim-p);
-    if(calm.matches||quick){calmed();loose(0);p=mod(aim,N);v=0;aim=null;halt();lo=hi+1;rows.forEach(w=>{w.on=false;w.e.hidden=true;});paint();o.rest?.(now);return;}
+    if(calm.matches||quick){o.stir?.();calmed();loose(0);p=mod(aim,N);v=0;aim=null;halt();lo=hi+1;rows.forEach(w=>{w.on=false;w.e.hidden=true;});paint();o.rest?.(now);return;}
     stiff=Math.max(6.5,24/Math.pow(Math.max(1,far),.42));run();
   }
   /* внутреннее кольцо берут за него самого: рука ведёт кольцо, а колесо идёт туда, куда его повернёт передача */
@@ -253,8 +255,23 @@ function mount(host,o){
     },
     hold(){calmed();const t=mine();stuck=true;slide(-away(t.at),0);t.e.classList.add('mid');return {x0:cx+band.a,x1:cx+R-42,y:cy,name:rows[now].s};},
     loose,
-    /* имя раздела плавно встаёт напротив номера и остаётся там */
-    line(ms=300){const t=mine();stuck=true;slide(-away(t.at),ms);t.e.classList.add('mid');},
+    /* механизм подводит к высоте y свою собственную линию, чтобы из неё вырос выбор.
+       Большой экран: спица внутреннего диска встаёт горизонтально, а кольцо разделов идёт ей навстречу и ставит имя напротив номера.
+       Телефон: к этой высоте подходит ближайшая граница раздела на краю кольца.
+       f(угол) — сколько градусов спице осталось; возвращает {ms, x0, x1}: за сколько встанет и где эта линия будет */
+    line(y,f){
+      stuck=true;const calmMs=(d,k)=>d<.01?0:Math.round(210+Math.min(160,d*k));
+      if(roomy){
+        const t=mine(),to=-away(t.at),d=discs.find(d=>d.spokes),[n,a,b]=d.spokes,step=360/n,dir=Math.abs(to-slip)<.01?0:Math.sign(to-slip),A=mod(-Math.round(p)*PITCH*d.m+lean,step);
+        let turn=A<.01||step-A<.01?0:dir>0||!dir&&A<=step/2?-A:step-A;const ms=calmMs(Math.max(Math.abs(turn),Math.abs(to-slip)*PITCH),3.2);
+        goal=lean+turn;twist=f;f(lean-goal);slide(to,ms,goal);t.e.classList.add('mid');return {ms,x0:cx+a,x1:cx+b};
+      }
+      twist=null;const u=Math.asin(Math.max(-1,Math.min(1,(y-cy)/band.a))),at=u/RAD/PITCH;let to=0,t=null;
+      for(const e of tags)if(!e.name){const s=at-away(e.at);if(!t||Math.abs(s-slip)<Math.abs(to-slip)){to=s;t=e;}}
+      const ms=calmMs(Math.abs(to-slip)*PITCH,5);t.e.classList.add('lit');slide(to,ms);const x=cx+band.a*Math.cos(u);return {ms,x0:x,x1:x};
+    },
+    /* остаток хода — быстрее: человек уже выбирает */
+    hurry(k=3){rush=k;},
     free(){held=null;host.classList.remove('held');},
     get geo(){return {cx,cy,R,r,roomy,PITCH,band,rows,now};},
     /* темы проступают от выбранной к краям; название выбранной оживляет тот, кто позвал */

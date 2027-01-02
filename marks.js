@@ -28,7 +28,7 @@ function grow(i,v0){
   f(0);return f;
 }
 const all=C.redraw=()=>{if(C.wheel)for(let i=0;i<C.wheel.geo.rows.length;i++)draw(i);};
-addEventListener('resize',()=>setTimeout(all));
+addEventListener('resize',()=>{close();setTimeout(all);});
 
 /* ---- выбор ---- */
 let set=null,quiet=0,lp=null;
@@ -39,37 +39,51 @@ Wheel.mount=(host,o)=>{
   const w=C.wheel=mount(host,o);C.host=host;host.append(Object.assign(el('div','set'),{hidden:true}));all();
   host.addEventListener('pointerdown',down,true);
   host.addEventListener('click',e=>{if(performance.now()<quiet||set){e.stopImmediatePropagation();e.preventDefault();if(set&&performance.now()>=quiet){const k=at(e.clientX,e.clientY);k<0?close():pick(k);}}},true);
-  host.addEventListener('pointermove',e=>{if(!set||set.done)return;const k=at(e.clientX,e.clientY);if(e.pointerType==='mouse'&&k!==set.hot){if(k>=0)wake();if(k>=0||set.hot>=0){set.hot=k;glide(k>=0?k:Math.round(set.at));}}host.style.cursor=e.pointerType==='mouse'?(k>=0?'pointer':'default'):'';});
+  host.addEventListener('pointermove',e=>{if(!set||set.done)return;const k=at(e.clientX,e.clientY);if(e.pointerType==='mouse'&&k!==set.hot){if(k>=0||set.hot>=0){set.hot=k;if(set.ready)glide(k>=0?k:Math.round(set.at));}}host.style.cursor=e.pointerType==='mouse'?(k>=0?'pointer':'default'):'';});
   return w;
 };
 let next=null;
 function open(touch){
   const w=C.wheel,g=w.geo;if(set||A.dest!=='q'||!w.still&&!touch)return;
   const box=C.host.querySelector('.set'),row=g.rows[g.now],v=st(g.now+1);let a,b,y=g.cy;
-  if(g.roomy){a=Math.max(g.cx+74,28);b=g.cx+g.r-212;w.line(320);}
-  else{const r=row.s.getBoundingClientRect();a=r.left;b=Math.min(innerWidth-26,a+264);y=r.bottom+17;}
+  if(!g.roomy){const r=row.s.getBoundingClientRect();a=r.left;b=Math.min(innerWidth-26,a+264);y=r.bottom+17;}
+  box.getAnimations().forEach(x=>x.cancel());box.style.transform='';
+  /* линия не берётся ниоткуда: колесо подводит сюда свою спицу (на телефоне — границу раздела), и выбор вырастает из неё */
+  const from0=w.line(y,t=>{box.style.transform=t?`rotate(${t.toFixed(3)}deg)`:'';});
+  if(g.roomy){a=Math.max(from0.x0,28);b=from0.x1;}
   const gap=g.roomy?14:10,L=(b-a-2*gap)/3;
-  box.hidden=false;box.classList.remove('chosen');box.style.cssText=`left:${a}px;top:${y}px;width:${b-a}px`;
+  box.hidden=false;box.classList.remove('chosen');Object.assign(box.style,{left:a+'px',top:y+'px',width:b-a+'px',transformOrigin:`${g.cx-a}px 0`});
   /* кусочки трёх отрезков: [начало, длина, толщина, начало и длина, пока линия цельная] */
-  const S=L+gap,W=b-a,c1=L+gap/2,c2=2*L+gap*1.5,d=(c2-c1)/3,pc=[[0,L,1,0,c1],...[[0,.26],[.37,.26],[.74,.26]].map(([x,z],k)=>[S+x*L,z*L,1.5,c1+k*d,d]),[2*S,L,3,c2,W+gap-c2]];
+  const S=L+gap,W=b-a,c1=L+gap/2,c2=2*L+gap*1.5,d=(c2-c1)/3,pc=[[0,L,1,0,c1],...[[0,.26],[.37,.26],[.74,.26]].map(([x,z],k)=>[S+x*L,z*L,1.5,c1+k*d,d]),[2*S,L,3,c2,W-c2]];
   const draw3=c=>pc.map(([x,z,h],k)=>`<i class="sg s${k<1?0:k<4?1:2}${c}" style="left:${x}px;width:${z}px;height:${h}px;margin-top:${.5-h/2}px"></i>`).join('');
-  box.innerHTML=draw3('')+(g.roomy?[[b+gap,g.cx+g.band.b],[g.cx+g.band.a,g.cx+g.R-43]].map(([x,z])=>`<i class="lead" style="left:${x-a}px;width:${z-x}px"></i>`).join(''):'')+`<div class="win" style="left:${-gap}px;width:${L+2*gap}px"><b></b><div class="lit" style="left:${gap}px">${draw3('')}</div></div>`;
-  set={box,a,b,y,L,gap,v,i:g.now,at:v,done:false,roomy:g.roomy,touch};C.host.classList.add('setting');
-  const win=box.querySelector('.win'),lit=win.lastChild;set.win=win;set.lit=lit;
-  if(A.calm.matches){bead(v);return;}
-  /* сначала линия целиком проходит от круга до номера, и только потом расходится на три; свет приходит по ней последним */
-  const end=g.roomy?g.cx+g.R-43-a:W,T=g.roomy?400:280,U=340,E='cubic-bezier(.3,0,.1,1)';
-  win.style.transition=lit.style.transition='none';bead(-.55);win.style.opacity=0;void win.offsetWidth;win.style.transition=lit.style.transition='';
-  box.animate([{clipPath:`inset(-24px ${W}px -24px 0)`},{clipPath:`inset(-24px ${W-end}px -24px 0)`}],{duration:T,easing:'cubic-bezier(.5,0,.3,1)'});
-  const from=pc.map(([x,z,h,x0,z0])=>`translateX(${x0-x}px) scale(${(z0+.5)/z},${1/h})`);
-  [box.querySelectorAll(':scope>.sg'),lit.children].forEach(l=>[...l].forEach((p,k)=>p.animate([{transform:from[k]},{transform:'none'}],{duration:U,delay:T,easing:E,fill:'backwards'})));
-  const s=set;s.t=setTimeout(()=>{if(set!==s||s.lately)return;s.win.style.opacity='';bead(s.at);},T+90);s.at=v;
+  /* остальной путь до номера; на телефоне — от границы раздела до названия */
+  const lead=g.roomy?[[b,g.cx+g.band.b],[g.cx+g.band.a,g.cx+g.R-43]]:[[from0.x0,a]],x0=g.roomy?Math.max(0,g.cx+52):from0.x0,ray=g.roomy?from0.x0:a;
+  box.innerHTML=(g.roomy?`<i class="ray dim" style="left:${ray-a}px;width:${b-ray}px"></i>`:'')+`<i class="ray" style="left:${ray-a}px;width:${b-ray}px"></i>`+draw3('')+lead.map(([x,z])=>`<i class="lead" style="left:${x-a}px;width:${z-x}px"></i>`).join('')+`<div class="win" style="left:${-gap}px;width:${L+2*gap}px"><b></b><div class="lit" style="left:${gap}px">${draw3('')}</div></div>`;
+  set={box,a,b,y,L,gap,v,i:g.now,at:v,hot:-1,ready:false,done:false,roomy:g.roomy,touch};C.host.classList.add('setting');
+  const win=box.querySelector('.win'),lit=win.lastChild,s=set;s.win=win;s.lit=lit;
+  if(A.calm.matches){s.ready=true;bead(v);return;}
+  /* спица загорается, пока встаёт; луч проходит по ней и продлевает её до номера; за лучом линия расходится на три, последним приходит свет */
+  const x1=g.roomy?g.cx+g.R-43:b,T0=Math.round(from0.ms*.9),B=g.roomy?230:250,hit=x=>T0+B*(x-x0)/(x1-x0),T=hit(b)+30,U=320,E='cubic-bezier(.3,0,.1,1)';
+  win.style.transition=lit.style.transition='none';glide(-.55);win.style.opacity=0;void win.offsetWidth;win.style.transition=lit.style.transition='';
+  const [dim,full]=g.roomy?box.querySelectorAll('.ray'):[null,box.querySelector('.ray')],grow1=(e,x,z)=>e.animate([{transform:'scaleX(0)'},{transform:'none'}],{duration:hit(z)-hit(x),delay:hit(x),fill:'backwards'});
+  dim?.animate([{opacity:0},{opacity:.5}],{duration:Math.max(90,T0),easing:'ease-in',fill:'forwards'});
+  dim?.animate([{opacity:.5},{opacity:0}],{duration:180,delay:T,fill:'forwards'});
+  grow1(full,ray,b);full.animate([{opacity:.95},{opacity:.95}],{duration:T});
+  box.querySelectorAll('.lead').forEach((e,k)=>{const [x,z]=lead[k];grow1(e,x,z);e.animate([{background:'var(--t)'},{}],{duration:420,delay:hit(z),easing:'ease-out',fill:'backwards'});});
+  const from=pc.map(([x,z,h,p,q])=>`translateX(${p-x}px) scale(${(q+.5)/z},${1/h})`);
+  box.querySelectorAll(':scope>.sg').forEach((e,k)=>{e.animate([{transform:from[k]},{transform:'none'}],{duration:U,delay:T,easing:E,fill:'backwards'});e.animate([{opacity:0},{opacity:0}],{duration:T});e.animate([{opacity:.95},{}],{duration:U,delay:T,easing:'ease-out'});});
+  [...lit.children].forEach((e,k)=>e.animate([{transform:from[k]},{transform:'none'}],{duration:U,delay:T,easing:E,fill:'backwards'}));
+  s.light=Light.run({y:y-90,h:180,w:Math.min(innerWidth,x1+110),ms:T0+B+170,draw:(q,pen)=>{const t=q*(T0+B+170)-T0;if(t<=0||set!==s)return;
+    const e=Math.min(1,t/B),z=Math.max(0,(t-B)/170),h=x0+(x1-x0)*e,o=(1-z)**2,tail=Math.max(x0,h-190*(1-z*.7));
+    pen.beam(tail,h,y,{o:.9*o,from:0,w:1.5,gap:g.roomy?[g.cx+g.band.b+1,g.cx+g.band.a-1]:null});if(z)pen.spot(h,y,44+20*z,.5*o);}});
+  s.show=win.animate([],{duration:T+70});s.show.onfinish=()=>{if(set!==s)return;s.ready=true;win.style.opacity='';glide(s.hot>=0?s.hot:Math.round(s.at));};
 }
 const mid=k=>k*(set.L+set.gap)+set.L/2;
 /* свет стоит на выбранном отрезке и переезжает к другому по самой линии: окно едет вперёд, рисунок под ним остаётся на месте */
 function glide(k){const x=k*(set.L+set.gap);set.win.style.transform=`translateX(${x}px)`;set.lit.style.transform=`translateX(${-x}px)`;}
-function bead(k){if(k>=0){set.at=k;k=Math.round(k);}glide(k);}
-function wake(){if(set.lately)return;set.lately=true;set.win.style.opacity='';}
+function bead(k){set.at=k;set.hot=-1;if(set.ready)glide(Math.round(k));}
+/* выбирать можно сразу: то, что ещё не доиграло, проходит быстрее */
+function wake(){const s=set;if(s.ready||s.fast)return;s.fast=true;C.wheel.hurry(3);for(const a of [...s.box.getAnimations({subtree:true}),s.light])if(a&&a.playState==='running')a.updatePlaybackRate(3);}
 /* какой отрезок под указателем; промах — мимо */
 const at=(x,y)=>{if(!set||Math.abs(y-set.y)>(set.touch?30:26)||x<set.a-16||x>set.b+16)return -1;return Math.max(0,Math.min(2,Math.floor((x-set.a)/(set.L+set.gap))));};
 const FILL=620,open3=q=>1-(1-q)**3;
@@ -101,9 +115,9 @@ function pick(k){
   },lead);
 }
 function close(){
-  if(!set)return;const s=set;clearTimeout(s.t);set=null;C.host.classList.remove('setting');C.host.style.cursor='';
+  if(!set)return;const s=set;s.light?.end?.();set=null;C.host.classList.remove('setting');C.host.style.cursor='';
   const a=s.box.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(4px)'}],{duration:190,easing:'ease-in',fill:'forwards'});
-  a.onfinish=()=>{if(!set)s.box.hidden=true;a.cancel();};if(s.roomy&&!C.wheel.held)C.wheel.loose(420);
+  a.onfinish=()=>{if(!set)s.box.hidden=true;a.cancel();};if(!C.wheel.held)C.wheel.loose(420);
 }
 C.closeSet=close;
 /* отметки поменялись в другой вкладке, в тесте или пришли с другого устройства */
