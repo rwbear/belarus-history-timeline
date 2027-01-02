@@ -50,18 +50,29 @@ A.plain=s=>s.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
 
 /* даты в тексте ответа: один разбор и для страницы, и для сборки связей */
 const MR=MG.join('|'),MX=MN.map(m=>m.toLowerCase()).join('|')+'|январе|феврале|марте|апреле|мае|июне|июле|августе|сентябре|октябре|ноябре|декабре|'+MR;
-const DR=new RegExp(`(?<!\\d)(\\d{1,2})(?:(?:[–-]| и )(\\d{1,2}))? (${MR})(?: (\\d{4}))?|(?<![а-яё])(${MX}) (\\d{4})|(?<![\\d.,])((?:9|1\\d|20)\\d{2})(?:[–-](\\d{4}|\\d{2}(?!\\d)))?(?![\\d%]|[.,]\\d| (?:млн|млрд|тыс|км|долл|человек))|(?<![\\d.])(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})(?![\\d.]\\d)`,'gi');
-const MS=['янв','фев','мар','апр','ма','июн','июл','авг','сен','окт','ноя','дек'];
+const MS=['янв','фев','мар','апр','ма','июн','июл','авг','сен','окт','ноя','дек'],SH='янв|февр?|мар|апр|июн|июл|авг|сент?|окт|нояб?|дек';
 const mon=w=>MS.findIndex(s=>w.toLowerCase().startsWith(s))+1;
-A.dates=s=>{const out=[];let m;DR.lastIndex=0;
+const DR=new RegExp([
+  `(?<!\\d)(\\d{1,2})(?:-?го)?(?:(?:[–-]| и )(\\d{1,2})(?:-?го)?)? (${MR}|(?:${SH})\\.?(?= \\d{4}))(?:,? (\\d{4}))?`,
+  `(?<![а-яё])(${MX}|(?:${SH})\\.?) (\\d{4})`,
+  `(?<![\\d.,/-])((?:9|1\\d|20)\\d{2})(?!-\\d\\d-\\d\\d)(?:[–-](\\d{4}|\\d{2}(?!\\d)))?(?![\\d%]|[.,]\\d|[/-]\\d\\d?[/-]| (?:млн|млрд|тыс|км|долл|руб|евро|человек|экземпляр|солдат|военнослужащ|студент|учени|участник|мест|штук|метр|тонн|кг|га|раз)(?![а-я]{9}))`,
+  `(?<![\\d.])(\\d{1,2})[./](\\d{1,2})[./](\\d{4}|\\d{2})(?![\\d.]\\d|\\d)`,
+  `(?<![\\d-])(\\d{4})-(\\d{2})-(\\d{2})(?![\\d-])`].join('|'),'gi');
+/* месяц без года: «в 1991 г. шли споры, в декабре СССР распался» — год назван раньше в той же фразе */
+const LONE=new RegExp(`(?<=(?<![а-яё])(?:[вк]|с|до|после|уже в|лишь в) )(${MX})(?![а-яё]|,? \\d{4})`,'gi');
+/* A.dates(s) — даты с годом; A.dates(s,true) — ещё и месяцы без года: так читается то, что человек пишет сам */
+A.dates=(s,more)=>{const out=[];let m;DR.lastIndex=0;
   while((m=DR.exec(s))){const o={at:m.index,end:m.index+m[0].length};
     if(m[1]){o.d=+(m[1]);o.d2=m[2]?+m[2]:0;o.mo=mon(m[3]);
       /* год может стоять дальше: «25 и 30 августа 1991» или в начале фразы */
       o.y=m[4]?+m[4]:+(s.slice(o.end).match(/^(?![^.;]{0,60}?(?:[,(—]|(?<![а-яё])(?:в|во|с|до|от|к|на|по|после|а|но)(?![а-яё]))[^.;]*?(?:1\d|20)\d{2})[^.;]{0,60}?((?:1\d|20)\d{2})/i)||s.slice(0,o.at).match(/.*?((?:1\d|20)\d{2})(?!.*(?:1\d|20)\d{2})/)||[])[1]||0;}
     else if(m[5]){o.mo=mon(m[5]);o.y=+m[6];}
-    else if(m[9]){o.d=+m[9];o.mo=+m[10];o.y=+m[11];}
+    else if(m[9]){o.d=+m[9];o.mo=+m[10];o.y=+m[11];if(m[11].length===2)o.y+=o.y>40?1900:2000;if(o.mo>12||o.d>31)continue;}
+    else if(m[12]){o.y=+m[12];o.mo=+m[13];o.d=+m[14];}
     else{o.y=+m[7];if(m[8])o.y2=m[8].length===2?+(m[7].slice(0,2)+m[8]):+m[8];}
     out.push(o);}
+  if(more){LONE.lastIndex=0;while((m=LONE.exec(s))){const at=m.index,end=at+m[0].length;if(out.some(o=>o.at<end&&o.end>at))continue;const p=out.filter(o=>o.end<=at).at(-1);
+    if(p?.y&&!p.y2&&!/[.!?]\s+[А-ЯЁ]/.test(s.slice(p.end,at).replace(/(?<![а-яё])гг?\./g,'')))out.push({at,end,mo:mon(m[1]),y:p.y});}out.sort((a,b)=>a.at-b.at);}
   return out;};
 /* ---- ответ как данные ----
    Раздел: {title,items:[{k,t,s,links}]}; k — постоянное имя абзаца, t — p, ul, ol или h, links — [[начало, конец, [события]]].
@@ -150,6 +161,32 @@ A.glider=box=>{
   if(fresh||!g.style.width)g.style.transition='none';
   g.style.width=a.offsetWidth+'px';g.style.height=a.offsetHeight+'px';g.style.transform=`translate(${a.offsetLeft}px,${a.offsetTop}px)`;
   if(g.style.transition){void g.offsetWidth;g.style.transition='';}};
+/* ---------- ход ленты ----------
+   Одно правило для всего, что тянут рукой и крутят колесом мыши: отпустили — лента катится дальше и мягко встаёт.
+   Трение то же, что у колеса вопросов: на скорости слабое, у остановки сильнее.
+     A.coast({get,set,max})   get и set — положение в точках, max() — крайнее
+       toss(v)        пустить со скоростью v, точек в миллисекунду
+       push(d,notch)  сдвинуть цель на d; notch — щелчок колеса мыши: у него свой ход, у тачпада он уже есть
+       stop()         остановить; возвращает скорость, которая была
+       on, v, goal    едет ли, скорость, место остановки */
+const drag_=v=>.0017+.0085*Math.exp(-v*v/.05);
+A.coast=({get,set,max})=>{
+  let raf=0,v=0,p=0,to=null,w=0,last=0,goal=0;const lim=x=>Math.max(0,Math.min(max(),x));
+  const tick=t=>{
+    let dt=last?Math.min(50,t-last):16;last=t;const at=get();if(Math.abs(at-p)>2)p=at;
+    for(;dt>0;dt-=4){const h=Math.min(4,dt);if(to===null)v*=Math.exp(-drag_(v)*h);else v+=(w*w*(to-p)-2*w*v)*h;p+=v*h;}
+    const c=lim(p);if(c!==p){p=c;v=0;if(to===null)goal=p;}
+    if(to===null?Math.abs(v)<.012:Math.abs(to-p)<.4&&Math.abs(v)<.01){if(to!==null)p=to;set(p);raf=0;v=0;to=null;return;}
+    set(p);raf=requestAnimationFrame(tick);
+  };
+  const run=()=>{if(!raf){p=get();last=0;raf=requestAnimationFrame(tick);}};
+  const me={get on(){return !!raf;},get v(){return raf?v:0;},get goal(){return goal;},
+    stop(){const was=me.v;cancelAnimationFrame(raf);raf=0;v=0;to=null;return was;},
+    toss(x){me.stop();if(still()||Math.abs(x)<.05)return;v=Math.max(-9,Math.min(9,x));let q=v,d=0;while(Math.abs(q)>.012){d+=q*8;q*=Math.exp(-drag_(q)*8);}goal=lim(get()+d);run();},
+    push(d,notch){const from=to??get();if(still()){set(lim(from+d));return;}to=goal=lim(from+d);w=notch?.0115:.026;run();}};
+  return me;};
+/* скорость руки: последние движения весят больше, остановка перед отпусканием — это остановка */
+A.hand=(x,t)=>{let v=0;return {move(a,b){const dt=b-t;if(dt>0){v+=((a-x)/dt-v)*Math.min(1,dt/28);x=a;t=b;}},end:b=>b-t>70?0:v};};
 /* плавная прокрутка страницы, жест пользователя её отменяет */
 let sr=0;const halt=()=>{cancelAnimationFrame(sr);sr=0;};
 ['wheel','touchstart','pointerdown'].forEach(e=>addEventListener(e,halt,{passive:true}));

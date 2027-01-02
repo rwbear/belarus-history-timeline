@@ -47,7 +47,7 @@ const key=r=>r.split(/[^А-Яа-яЁёA-Za-z0-9]+/).filter(w=>w.length>2&&!MINOR
 /* часть предложения, которая относится именно к этой дате: границы — «;», точка и соседние даты */
 function span(txt,t){
   const s=A.sentence(txt,t,true);let from=txt.lastIndexOf(s,t.at);if(from<0)from=0;let to=from+s.length;
-  const all=A.dates(txt).filter(x=>x.at>=from&&x.end<=to),i=all.findIndex(x=>x.at===t.at),prev=all[i-1],next=all[i+1];
+  const all=A.dates(txt,true).filter(x=>x.at>=from&&x.end<=to),i=all.findIndex(x=>x.at===t.at),prev=all[i-1],next=all[i+1];
   const lead=txt.slice(from,t.at),rest=txt.slice(t.end,next?next.at:to),paren=/\(\s*$/.test(lead);
   const wordsIn=(a,b)=>key(txt.slice(a,b).replace(/\d+/g,'')).length;
   /* «…в 1997 г. Членом не стала»: точка после «г.» здесь закрывает предложение */
@@ -84,30 +84,63 @@ function about(txt,t){
   return {text,s:up(trim(r,46)),done,few:w.length<3,quiet:own||/\d{4}, \d{4}/.test(r)||LEAN.test(r)||/^(?:товарооборот|по \d{4})/i.test(r)||w.length<3||/^[а-яё]/.test(r)&&/^(?:\S+(?:ли|ла|ло|л|лись|лась|лось|лся))\s/.test(r)};
 }
 
-/* ---- решение ---- */
-function find(txt,t,{q,own}){
+/* ---- решение ----
+   Событие и фраза сравниваются по смыслу: кто (страны, организации, люди), что произошло, и остальные слова.
+   Редкое слово весит больше частого; частота считается по событиям самого предмета, поэтому работает на любом материале */
+let freq=null,freqN=0;
+function rare(k){if(!freq||freqN!==A.events.length){freq=new Map();freqN=A.events.length;for(const e of A.events)for(const x of sign(e).all)freq.set(x.k,(freq.get(x.k)||0)+1);}
+  if(k==='@by')return .12;const v=Math.log((freqN+20)/((freq.get(k)||0)+2))/Math.log((freqN+20)/2);return Math.max(.18,v);}
+const sg=new WeakMap();
+function sign(e){let r=sg.get(e);if(r&&r.t===e.text&&r.s===e.s)return r;const t=A.words.read(e.text),s=e.s?A.words.read(e.s):t,m=new Map([...t,...s].map(x=>[x.k,x])),head=e.text.replace(/\s*\([^)]*\)/g,'').split(/;|: /)[0];
+  r={t:e.text,s0:e.s,s:e.s,all:[...m.values()],sets:[s,t,head.length<e.text.length?A.words.read(head):t]};sg.set(e,r);return r;}
+/* какая доля смысла a есть в b */
+const meet=(x,B)=>{let m=0;for(const [y,w] of B){if(w<=m)continue;const l=A.words.like(x.k,y);if(l*w>m)m=l*w;}return m;};
+function part(a,B){let s=0,z=0;for(const x of a){const w=rare(x.k)*(x.t==='who'||x.t==='name'?1.25:1);z+=w;s+=w*meet(x,B);}return z?s/z:0;}
+const sub=(l,t)=>l.filter(x=>x.t===t&&x.k!=='@by').map(x=>x.k);
+/* ---- признаки пары «событие — фраза» ----
+   Веса W выучены на готовых ответах и тысячах записанных по-разному событий: tools/train.js */
+const W=/*W*/[-2.569,0.262,1.233,-0.279,-2.26,-0.343,3.645,-2.461,2.407,0.106,2.74,0.285,-0.695,0.327,0.348,-2.047,0.484,-2.821,0.355,-0.164,-0.896,-1.735,-0.545,-0.399,1.619,1.254,0.416,0.648,0.84,-0.459,-1.412,-0.682]/*W*/;
+function frame(txt,t,{q,head='',prev=''}){
+  const R=A.words.read,strip=s=>s.replace(/(?<![а-яё])(?:гг?|вв?)\./g,' '),sent=A.sentence(txt,t,true),c=span(txt,t);
+  /* соседи даты: до ближайшего знака или другой даты, не дальше трёх-четырёх слов */
+  const l=txt.slice(Math.max(c.from,t.at-60),t.at).split(/[,;:(]|\d{4}|\s[—–]\s/).pop(),r=(txt.slice(t.end,Math.min(c.to,t.end+70)).replace(/^\s*(?:гг?\.?|год[а-я]*)?\s*[)]?\s*[—–:]?\s*/,'').split(/[,;:()]|\d{4}|\s[—–]\s/)[0]);
+  const no=x=>x.k!=='@by',clause=R(strip(txt.slice(c.from,t.at)+' '+txt.slice(t.end,c.to))).filter(no),S=R(strip(sent)).filter(no),edge=R(strip(l+' · '+r)).filter(no),C=[...R(head),...R(prev),...R(A.questions[q-1]||'')].filter(no);
+  const M=l=>new Map([...l.map(x=>[x.k,1]),['@by',1]]);
+  return {clause,S,side:edge,C,mc:M(clause),ms:M(S),mn:M(edge),mx:M([...C,...S]),who:side(txt.slice(c.from,c.to)),n:clause.reduce((z,x)=>z+rare(x.k),0),t};
+}
+const has=(a,b)=>a.some(k=>b.includes(k));
+function traits(e,tier,f,many){
+  const E=sign(e),own=new Map(E.all.map(x=>[x.k,1]));own.set('@by',1);const cov=B=>Math.max(...E.sets.map(s=>part(s,B)));
+  const a=cov(f.mc),s=cov(f.ms),n=cov(f.mn),x=cov(f.mx),b=part(f.clause,own),d=part(f.side,own);
+  const g=t=>{const w=sub(E.all,t),c=sub(f.clause,t),z=sub(f.S,t);return [has(c,w)?1:0,c.length&&w.length&&!has(c,w)?has(z,w)?.5:1:0];};
+  const [wh,wm]=g('who'),[ah,am]=g('act'),[oh,om]=g('ord'),[nh,nm]=g('name'),lost=f.clause.length?1-Math.max(0,...f.clause.filter(x=>x.t!=='who').map(x=>meet(x,own)*Math.min(1,rare(x.k)*1.4))):0;
+  const t5=tier===5?1:0,t4=tier===4?1:0,t2=tier===2?1:0,wide=e.date.includes('/')&&!f.t.y2?1:0;
+  return [1,t5,t4,t2,wide,a,s,n,x,b,d,Math.sqrt(a*b),t5*a,t5*b,t5*lost,lost,wh,wm,t5*wm,ah,am,om,nh,nm,1/many,f.n<.6?1:0,Math.min(f.n,4)/4,t5*s,t5*x,t5/many,sub(f.clause,'who').length&&!sub(E.all,'who').length?1:0,sub(f.clause,'name').length&&!nh?1:0];
+}
+/* кто кого признал: слова одни и те же, а события разные */
+const side=txt=>{const i=txt.search(/(?<![а-яё])призна(?!к)/i);if(i<0)return '';const who=s=>A.words.read(s).filter(x=>x.t==='who').map(x=>x.k),all=[...new Set(who(txt))];if(all.length>2)return '';
+  const o=txt.match(/(?:независимост|суверенитет)[а-яё]*\s+([А-ЯЁ][а-яё]*(?:\s[А-ЯЁ][а-яё]*)?)/),obj=o&&who(o[1])[0]||(all.length>1?/признан(?!и)/i.test(txt)?all.find(k=>!who(txt.slice(i)).includes(k)):who(txt.slice(i).replace(/независимост.*/i,'')).at(-1):'');
+  const to=obj||all.length===1&&all[0]!=='@by'&&'@by',by=all.find(k=>k!==to)||(to&&to!=='@by'?'@by':'');return to&&by?by+'>'+to:'';};
+const dot=x=>x.reduce((s,v,i)=>s+v*(W[i]||0),0);
+const rate=(l,f)=>{const m=[];for(const e of l){const tier=near(e.date,f.t);if(tier)m.push({e,tier});}
+  for(const x of m){x.x=traits(x.e,x.tier,f,m.filter(y=>y.tier>=x.tier).length);x.s=dot(x.x)-(f.who&&(x.w=side(x.e.text))&&x.w!==f.who?4:0);}return m;};
+/* несколько событий сразу — только если они подходят почти одинаково */
+const best=(l,min)=>{const top=Math.max(-1e9,...l.map(x=>x.s));return top<min?[]:l.filter(x=>x.s>=min&&x.s>=top-1.1).sort((a,b)=>b.s-a.s);};
+const BAR={own:0,far:1.2};
+function find(txt,t,{q,own,head,prev}){
   /* «1990-е» — десятилетие, а не год */
   if(!real(t)||/^-(?:е|х|м|ми)(?![а-яё])/.test(txt.slice(t.end)))return null;
-  const sent=A.sentence(txt,t,true),c=span(txt,t),S=both(sent),W=both(txt.slice(c.from,c.to)),name=about(txt,t);
-  const alien=e=>{const n=names(' '+e.text+' '+(e.s||''));return n.size>0&&![...n].some(x=>here.has(x));};
-  const rate=(l,far)=>{const m=[];for(const e of l){const tier=near(e.date,t);if(!tier)continue;const E=both(e.text+' '+(e.s||''));m.push({e,tier,s:(over(E,S)+over(E,W))*(far&&alien(e)?.5:1)});}return m;};
-  /* событие называет страну или человека, которых нет ни здесь, ни в самом вопросе: скорее всего, речь о другом */
-  const here=names(' '+txt+' '+(A.questions[q-1]||''));
-  /* фраза сама называет страну или человека, а событие — другую: «признала Украина» — не о Турции */
-  const said=names(' '+sent),other=e=>{const n=names(' '+e.text);return said.size>0&&n.size>0&&![...n].some(x=>said.has(x));};
-  const best=(l,min)=>{l=l.filter(x=>x.tier>1||x.s>=(x.e.date.includes('/')&&!t.y2?LONG:1.6));const top=Math.max(0,...l.map(x=>x.s));return top>=min?l.filter(x=>x.s>=top*.6&&x.s>=min):[];};
-  const ids=l=>({ids:l.map(x=>x.e.id)});
-  const mine=rate(own),exact=mine.filter(x=>x.tier===5);
-  /* тот же день в этом вопросе: хватает любого общего слова по делу. Ничего общего — значит в этот день было и другое */
-  if(exact.length){const b=best(exact,.9);if(b.length)return ids(b);if(!name.text||name.few)return name.done?ids(exact):null;}
-  else{
-    let top=best(mine,1.3);if(top.length>2)top=top.filter(x=>!other(x.e));if(top.length)return ids(top);
-    const month=mine.filter(x=>x.tier===4);if(month.length===1&&!name.text)return ids(month);
-  }
+  const name=about(txt,t),f=frame(txt,t,{q,head,prev}),ids=l=>({ids:l.map(x=>x.e.id)}),mine=rate(own,f),got=best(mine,BAR.own);
+  if(got.length)return ids(got);
+  /* названа только дата: речь о том, что в этот день уже стоит */
+  const exact=mine.filter(x=>x.tier===5),month=mine.filter(x=>x.tier===4);
+  if(exact.length&&(!name.text||name.few))return name.done?ids(exact):null;
+  if(month.length===1&&!name.text&&name.done)return ids(month);
   /* то же событие уже есть в другом вопросе: берём его, а не заводим второе такое же */
-  const mineIds=new Set(own.map(e=>e.id)),full=t.y2||t.d?5:t.mo?4:2;
-  const else_=best(rate(A.events.filter(e=>!mineIds.has(e.id)),true).filter(x=>x.tier===full||full===2&&x.tier===1&&!x.e.date.includes('/')&&x.s>=CROSS),t.d||t.y2?1.3:2.6);if(else_.length)return ids(else_);
+  const mineIds=new Set(own),full=t.y2||t.d?5:t.mo?4:2,here=names(' '+txt+' '+(A.questions[q-1]||'')+' '+(head||'')),alien=e=>{const n=names(' '+e.text+' '+(e.s||''));return n.size>0&&![...n].some(x=>here.has(x));};
+  const far=best(rate(A.events.filter(e=>!mineIds.has(e)),f).filter(x=>(x.tier===full||full===2&&x.tier===1&&!x.e.date.includes('/'))&&!alien(x.e)),BAR.far);
+  if(far.length)return ids(far.slice(0,3));
   return name.text&&name.done?{make:{text:name.text,s:name.s,quiet:name.quiet}}:null;
 }
-A.smart={find,about,iso,near,real,span,same:(a,b)=>over(both(a),both(b))};
+A.smart={find,about,iso,near,real,span,W,BAR,pairs:(txt,t,o)=>rate(o.own,frame(txt,t,o)),same:(a,b)=>over(both(a),both(b))};
 })();

@@ -71,6 +71,7 @@ ul,ol{list-style:none}
 .node .cols{overflow-wrap:break-word}
 .node.sel .d{background:var(--t);color:var(--inv)}
 .node.sel .x{color:var(--t)}
+.node.many .dot{height:calc(8px + var(--c)*6px);border-radius:4px}
 .node.sel .dot,.node.ping .dot{background:var(--t);transform:scale(1.5);box-shadow:0 0 0 5px var(--line)}
 
 .rail{position:fixed;inset:auto 0 0;z-index:8;display:flex;gap:3px;padding:8px 16px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
@@ -155,16 +156,35 @@ a{color:inherit}
 .strip .veil{position:absolute;inset:-96px 0 0;height:auto;z-index:0;--to:to bottom}
 .strip-scroll{position:relative;height:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
 .strip-scroll::-webkit-scrollbar{display:none}
-.strip-track{position:relative;display:flex;height:100%;width:max(100%,calc(var(--n)*148px + 40px));padding:0 20px}
+.strip-track{position:relative;display:flex;height:100%;width:max(100%,calc(var(--n)*148px + var(--x,0)*148px + 40px));padding:0 20px}
 .strip-line{position:absolute;left:0;right:0;top:12px;height:1px;background:var(--line2);transform-origin:0 50%}
 .strip-track li{position:relative;flex:1 0 148px;max-width:220px}
 .strip-track li i{position:absolute;left:0;top:8px;width:8px;height:8px;border-radius:50%;background:var(--bg);border:1px solid var(--t2);pointer-events:none;transition:transform .3s var(--ease),background .25s}
 .strip-track button{position:absolute;left:-8px;top:0;width:148px;height:100%;padding:24px 8px 0;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
 .strip-track button b{font-size:13px;font-weight:600;padding:1px 8px;margin-left:-8px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums;transition:background .25s,color .25s}
+.strip-track button.also{padding-top:46px}
 .strip-track button span{font-size:12px;line-height:1.4;color:var(--t2);margin-top:2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;transition:color .25s}
 .strip-track button.on b,.strip-track button.hi b{background:var(--t);color:var(--inv)}
 .strip-track button.on span,.strip-track button.hi span{color:var(--t)}
 .strip-track button.on+i,.strip-track button.hi+i{background:var(--t);transform:scale(1.5)}
+/* несколько событий в один день: точка вытянута вдоль линии и по нажатию расходится на отдельные */
+.strip-track{--w:148px}
+.strip-track li.many.open{flex-basis:calc(148px + var(--m)*var(--w));max-width:none}
+.strip-track li.many>i{border-radius:4px;transition:width .52s var(--ease),transform .52s var(--ease),background .25s,opacity .16s}
+.strip-track li.many>i:not(.also){width:calc(8px + var(--c)*6px)}
+.strip-track li.many:not(.open)>button.hi+i{transform:scale(1.2)}
+.strip-track li.many.open>i:not(.also){width:8px}
+.strip-track i.also{opacity:0;transform:translateX(calc(min(var(--k),4)*6px));transition:transform .52s var(--ease),background .25s,opacity .2s .26s}
+.strip-track li.open>i.also{opacity:1;transform:translateX(calc(var(--k)*var(--w)));transition:transform .52s var(--ease),background .25s,opacity .1s}
+.strip-track button.also{transform:translateX(calc(var(--k)*var(--w)));opacity:0;filter:blur(4px);visibility:hidden;transition:opacity .18s,filter .18s,visibility 0s .18s}
+.strip-track li.open>button.also{opacity:1;filter:none;visibility:visible;transition:opacity .36s calc(.1s + var(--k)*.04s),filter .36s calc(.1s + var(--k)*.04s),visibility 0s}
+.strip-track li.open>button.on:not(.me):not(:hover) span{color:var(--t2)}
+.strip-track li.open>button.on:not(.me)+i{background:var(--bg);transform:none}
+.strip-track li.open>button.also.me span{color:var(--t)}
+.strip-track li.open>button.also.me+i{background:var(--t);transform:translateX(calc(var(--k)*var(--w))) scale(1.5)}
+@media (hover:hover){.strip-track li.open>button.also:hover+i{background:var(--t);transform:translateX(calc(var(--k)*var(--w))) scale(1.5)}}
+.strip-track li.open>.also.gone,.strip-track .also.gone{opacity:0;transition:transform .4s var(--ease),opacity .25s}
+.strip-track li>button.also.gone{visibility:hidden}
 
 /* тест */
 /* отметка */
@@ -324,6 +344,7 @@ a{color:inherit}
   /* даты вдали от экрана браузер не считает и не рисует */
   .node:not(.near){content-visibility:hidden}
   .node .dot{left:-4px;top:-4px}
+  .node.many .dot{height:8px;width:calc(8px + var(--c)*6px)}
   .node>button{position:absolute;left:-12px;width:218px;padding:6px 12px;min-height:0;border-radius:10px;transition:opacity .25s}
   .node .st{display:none}
   .node::before{content:"";position:absolute;left:0;top:auto;width:1px;height:24px;background:var(--line);pointer-events:none}
@@ -370,12 +391,14 @@ a{color:inherit}
   .ans-title{font-size:32px}
   .rest li{grid-template-columns:160px 1fr}
   .strip .veil{inset:-120px 0 0}
-  .strip-track{width:max(100%,calc(var(--n)*92px + 142px));padding:0 32px}
+  .strip-track{width:max(100%,calc(var(--n)*92px + var(--x,0)*176px + 142px));padding:0 32px}
   .strip-line{top:calc((100% - env(safe-area-inset-bottom))/2)}
   .strip-track li{flex:1 0 92px}
-  .strip-track li:last-child{min-width:170px}
+  .strip-track li.end{min-width:170px}
+  .strip-track{--w:176px}.strip-track li.many.open{flex-basis:calc(92px + var(--m)*var(--w))}
+  .strip-track li.down button.also{margin-top:23px}
   .strip-track li i{top:calc(50% - 4px)}
-  .strip-track button{top:auto;height:auto;width:168px;padding:2px 8px}
+  .strip-track button,.strip-track button.also{top:auto;height:auto;width:168px;padding:2px 8px}
   .strip-track li.up button{bottom:calc(50% + 10px)}
   .strip-track li.down button{top:calc(50% + 10px)}
 }

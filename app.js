@@ -20,8 +20,8 @@ for(const n of nodes){
   if(n.year!==lastY){if(lastY!==null)x+=64;html+=`<li class="year" style="--x:${x-44}px" data-x="${x-44}" aria-label="${n.year} год"><span class="w">${n.year}</span></li>`;lastY=n.year;}
   const c=n.events.length;
   const more=c>1?`<span class="m">ещё ${c-1} ${plural(c-1,'событие','события','событий')}</span>`:'';
-  html+=`<li class="node ${side?'down':'up'}" style="--x:${x}px" data-x="${x}" data-i="${n.i}" data-d="${label(n.date)}"><button type="button" aria-expanded="false"><span class="w"><span class="d">${label(n.date)}</span><span class="x">${esc(n.events[0].text)}</span>${more}</span></button><i class="st" aria-hidden="true"></i><span class="dot" aria-hidden="true"></span></li>`;
-  n.x=x;side^=1;x+=118;
+  html+=`<li class="node ${side?'down':'up'}${c>1?' many':''}" style="--x:${x}px${c>1?`;--c:${Math.min(c,5)-1}`:''}" data-x="${x}" data-i="${n.i}" data-d="${label(n.date)}"><button type="button" aria-expanded="false"><span class="w"><span class="d">${label(n.date)}</span><span class="x">${esc(n.events[0].text)}</span>${more}</span></button><i class="st" aria-hidden="true"></i><span class="dot" aria-hidden="true"></span></li>`;
+  n.x=x;side^=1;x+=118+(c>1?Math.min(c,5)*6-6:0);
 }
 upto(periods.length);
 track.innerHTML=html;
@@ -61,6 +61,7 @@ const setPos=v=>wide.matches?(stage.scrollLeft=v):scrollTo(0,v);
 const maxPos=()=>wide.matches?stage.scrollWidth-stage.clientWidth:document.documentElement.scrollHeight-innerHeight;
 const main=$('v-line'),spin=$('spin');
 let vel=0,fin=null,rushed=0;
+const roll=A.coast({get:()=>stage.scrollLeft,set:v=>{stage.scrollLeft=v;},max:()=>maxPos()});
 function stop(){cancelAnimationFrame(anim);anim=0;vel=0;gear=false;rush(0);if(fin){const f=fin;fin=null;f(false);}}
 /* крупный счётчик лет — только на компьютере и только пока шкалу тянут мышью */
 let gear=false;
@@ -73,8 +74,8 @@ function rush(v){
    Новая цель подхватывает текущую скорость, рывка нет */
 const sway=x=>1-Math.pow(1-x,4)*(1+4*x);
 function travel(to,{k=1,done}={}){
-  const v0=anim?vel:0;cancelAnimationFrame(anim);anim=0;gear=false;if(fin){const f=fin;fin=null;f(false);}
-  target=null;to=heading=Math.max(0,Math.min(maxPos(),to));fin=done||null;
+  const v0=anim?vel:roll.stop();cancelAnimationFrame(anim);anim=0;gear=false;if(fin){const f=fin;fin=null;f(false);}
+  to=heading=Math.max(0,Math.min(maxPos(),to));fin=done||null;
   const from=pos(),D=to-from,s=wide.matches?stage.clientWidth:innerHeight;
   const end=()=>{anim=0;vel=0;rush(0);const f=fin;fin=null;if(f)f(true);};
   if(calm.matches||Math.abs(D)<2){setPos(to);end();return;}
@@ -93,7 +94,7 @@ function chase(to){
   goal=Math.max(0,Math.min(maxP,to));if(calm.matches){setPos(goal);return;}
   if(chase.on&&anim)return;
   if(fin){const f=fin;fin=null;f(false);}
-  let v=anim?vel:0,p=pos(),lt=0;cancelAnimationFrame(anim);target=null;chase.on=true;
+  let v=anim?vel:roll.stop(),p=pos(),lt=0;cancelAnimationFrame(anim);chase.on=true;
   const step=t=>{const s=wideNow?len:innerHeight,top=s*.05;let dt=lt?Math.min(34,t-lt):16;lt=t;
     for(;dt>0;dt-=8){const h=Math.min(8,dt);v+=(.000196*(goal-p)-.028*v)*h;v=Math.max(-top,Math.min(top,v));p+=v*h;}
     if(Math.abs(goal-p)<.6&&Math.abs(v)<.02){p=goal;v=0;}
@@ -101,7 +102,7 @@ function chase(to){
     if(v||p!==goal||scrub)anim=requestAnimationFrame(step);else{anim=0;chase.on=false;gear=false;}};
   anim=requestAnimationFrame(step);
 }
-['wheel','touchstart','pointerdown'].forEach(ev=>addEventListener(ev,()=>{chase.on=false;stop();},{passive:true}));
+['wheel','touchstart','pointerdown'].forEach(ev=>addEventListener(ev,e=>{chase.on=false;if(ev!=='wheel'||!e.defaultPrevented)roll.stop();stop();},{passive:true}));
 function goPeriod(i){
   if(dirty||wideNow!==wide.matches)measure();
   travel(wideNow?periodX[i]-48:P[periodK[i]]-head);
@@ -221,7 +222,7 @@ const at_=k=>P[k]+off(k);
 function focus(p,v){
   const s=span();
   if(!anim&&drag&&dragged)return p+drag.at;
-  const d=anim?(chase.on?goal:heading)-p:target!==null?target-p:dirn*v*350;
+  const d=anim?(chase.on?goal:heading)-p:roll.on?roll.goal-p:dirn*v*350;
   return p+mid()+Math.max(-s*.3,Math.min(s*.3,d));
 }
 function calmDown(){ring=1;spun=false;pace=0;b1=-1;main.classList.remove('spun');lastP2=pos();lastT=performance.now();}
@@ -439,23 +440,22 @@ const queue=()=>{if(!queued){queued=true;requestAnimationFrame(update);}};
 addEventListener('scroll',queue,{passive:true});stage.addEventListener('scroll',queue,{passive:true});
 
 /* колесо и перетаскивание */
-let target=null,wr=0;
 stage.addEventListener('wheel',e=>{
   if(!wide.matches||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
   const box=e.target.closest('.panel-in');
   if(box&&box.scrollHeight>box.clientHeight+1)return;
   e.preventDefault();
-  const d=e.deltaY*(e.deltaMode===1?32:1);
-  target=Math.max(0,Math.min(maxPos(),(target??stage.scrollLeft)+d*1.25));
-  if(calm.matches){stage.scrollLeft=target;target=null;return;}
-  if(!wr){const f=()=>{if(target===null){wr=0;return;}const c=stage.scrollLeft,diff=target-c;
-    if(Math.abs(diff)<1.5){stage.scrollLeft=target;target=null;wr=0;return;}
-    stage.scrollLeft=c+Math.sign(diff)*Math.max(1,Math.abs(diff)*.22);wr=requestAnimationFrame(f);};wr=requestAnimationFrame(f);}
+  const d=e.deltaY*(e.deltaMode===1?32:1),notch=e.deltaMode===1||Math.abs(d)>=80;roll.push(d*(notch?1.5:1.25),notch);
 },{passive:false});
 let drag=null,dragged=false;
-stage.addEventListener('pointerdown',e=>{dragged=false;if(wide.matches&&e.pointerType==='mouse'&&e.button===0&&!e.target.closest('.panel')){drag={x:e.clientX,at:e.clientX,s:stage.scrollLeft};target=null;}});
-addEventListener('pointermove',e=>{if(!drag)return;const dx=(drag.at=e.clientX)-drag.x;if(Math.abs(dx)>5){dragged=true;stage.classList.add('drag');}if(dragged)stage.scrollLeft=drag.s-dx;});
-addEventListener('pointerup',()=>{drag=null;stage.classList.remove('drag');});
+stage.addEventListener('pointerdown',e=>{
+  if(!wide.matches||e.pointerType!=='mouse'||e.button!==0||e.target.closest('.panel')){dragged=false;return;}
+  /* нажатие на катящуюся ленту её останавливает и ничего не открывает */
+  dragged=Math.abs(roll.stop())>.25;drag={x:e.clientX,at:e.clientX,s:stage.scrollLeft,on:false,h:A.hand(e.clientX,e.timeStamp)};});
+addEventListener('pointermove',e=>{const g=drag;if(!g)return;g.at=e.clientX;g.h.move(e.clientX,e.timeStamp);
+  if(!g.on){if(Math.abs(e.clientX-g.x)<=5)return;g.on=dragged=true;g.x=e.clientX;stage.classList.add('drag');}
+  stage.scrollLeft=g.s-(e.clientX-g.x);});
+for(const k of ['pointerup','pointercancel'])addEventListener(k,e=>{const g=drag;if(!g)return;drag=null;stage.classList.remove('drag');if(g.on)roll.toss(-g.h.end(e.timeStamp));});
 
 /* палец на экране: при торможении даты раскрываются от него */
 addEventListener('touchstart',e=>{finY=e.touches[0].clientY;},{passive:true});
@@ -855,7 +855,7 @@ function hold_(){const p=pin;pin=null;if(!p)return;measure();
   if(n)setPos(A.line.saved=Math.max(0,P[n.k]-p.by));}
 function reopen(){const i=cur.i;cur=null;open(i,true);}
 A.changed(()=>{stale=true;clearTimeout(redo);const go=()=>{
-  if(live&&document.body.dataset.view==='line'&&(anim||mv||sk||drag||scrub||pace>0||lp||carry||due)){redo=setTimeout(go,400);return;}rebuild();};redo=setTimeout(go,live?60:1700);});
+  if(live&&document.body.dataset.view==='line'&&(anim||roll.on||mv||sk||drag||scrub||pace>0||lp||carry||due)){redo=setTimeout(go,400);return;}rebuild();};redo=setTimeout(go,live?60:1700);});
 A.line={
   /* лента сейчас понадобится: собрать, не откладывая */
   settle(){rebuild();},
@@ -872,7 +872,7 @@ A.line={
   /* Safari выгружает вкладки: место в ленте возвращаем после перезагрузки */
   get live(){return live;},enter,out,stay,
   boot(){try{this.saved=+sessionStorage.getItem('bh.y')||0;}catch{}if(this.saved)this.back();},
-  leave(){undue();stop();chase.on=false;this.saved=pos();spot_();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
+  leave(){undue();roll.stop();stop();chase.on=false;this.saved=pos();spot_();near(0,-1);calmDown();mv=null;Dy.fill(0);Hy.fill(0);flips.forEach(a=>a.cancel());flips=[];live=false;main.classList.remove('away');},
   back(){const was=stale||fresh_;rebuild();fresh_=false;setPos(this.saved);if(was)hold_();pin=null;if(cur&&(wide.matches||cur.again))reopen();queue();}
 };
 })();

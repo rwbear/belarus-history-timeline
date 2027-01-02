@@ -38,18 +38,18 @@ function enter(x,y){
   ed.q=q;ed.ev={};for(const id in on?.ev||{})ed.ev[id]={...on.ev[id]};ed.keep=new Set(on?.keep||[]);ed.rec=on;
   ed.was=new Map();ed.old=new Set();
   for(const e of blocks()){const r=readBlock(e);ed.was.set(e.dataset.k,{sig:sign(r),s:r.s});
-    const l=new Set(r.d.map(d=>d[0]));for(const t of A.dates(r.s))if(!l.has(t.at))ed.old.add(e.dataset.k+'|'+r.s.slice(t.at,t.end));}
+    const l=new Set(r.d.map(d=>d[0]));for(const t of A.dates(r.s,true))if(!l.has(t.at))ed.old.add(e.dataset.k+'|'+r.s.slice(t.at,t.end));}
   const other=[...va.querySelectorAll('[data-text]')].filter(x=>x!==b);ed.other=new Set(other.flatMap(x=>[...inText(x)]));
   const linked=new Set([...ed.other,...inText(b)]);ed.free=A.ofQ(q).map(e=>e.id).filter(id=>!linked.has(id)&&!ed.keep.has(id));
   const nodes=A.ans.nodes;for(const li of track().children)li._ids=new Set(nodes[+li.firstChild.dataset.n].events.map(e=>e.id));
   ed.undo=[];ed.redo=[];ed.stamp=0;ed.dirty=false;ed.hushed=new Set();
   const line=document.createElement('i');line.className='ed-line';va.querySelector('.ans').append(line);ed.line=line;
-  const r=document.caretRangeFromPoint?.(x,y);b.focus({preventScroll:true});
+  const r=x===undefined?null:document.caretRangeFromPoint?.(x,y);b.focus({preventScroll:true});
   if(r&&b.contains(r.startContainer)){getSelection().removeAllRanges();getSelection().addRange(r);}else place(b.querySelector(BLOCK),0);
-  focus();
+  focus();A.words.load();
 }
 function leave(){
-  if(!ed)return;clearTimeout(timer);typing=false;
+  if(!ed)return;A.beads.open(track(),null);clearTimeout(timer);typing=false;
   if(ed.dirty)for(const b of blocks())if(changed(b))scan(b,true);
   const b=ed,q=b.q,rec=b.dirty?collect():null;ed=null;cur=null;
   b.removeAttribute('contenteditable');b.classList.remove('editing');va.classList.remove('edits');
@@ -98,15 +98,18 @@ function scan(b,final){
   const txt=b.textContent.replace(/\u00a0/g,' '),spans=[];let at=0,wait=false;
   const w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const d=n.parentElement.closest('.dt');if(d){const p=spans.at(-1);if(p?.el===d)p.end=at+n.length;else spans.push({at,end:at+n.length,ids:idsOf(d),el:d});}at+=n.length;}
   const was=ed.was.get(b.dataset.k),had=b._ids||=new Set(was?spansAt(was):[]),own=[...new Set([...A.ofQ(ed.q).map(e=>e.id),...Object.keys(ed.ev)])].map(ev).filter(Boolean);
-  const T=A.dates(txt).filter(S.real),out=[],lost=new Set(had);
+  const sec=A.sheet(ed.q).secs.find(s=>s.i===+(b.closest('section[data-s]')||ed).dataset.s),head=sec&&!sec.brief?sec.title:'';
+  const T=A.dates(txt,true).filter(S.real),out=[],lost=new Set(had);
   for(const s of spans)if(s.ids.length&&T.some(t=>t.at===s.at&&t.end===s.end&&s.el.dataset.o===txt.slice(t.at,t.end)))s.ids.forEach(i=>lost.delete(i));
   for(const t of T){
-    const word=txt.slice(t.at,t.end),s=spans.find(s=>s.at<t.end&&s.end>t.at),about=()=>S.find(txt,t,{q:ed.q,own});
+    const word=txt.slice(t.at,t.end),s=spans.find(s=>s.at<t.end&&s.end>t.at),about=()=>S.find(txt,t,{q:ed.q,own,head});
     if(s?.ids.length&&s.at===t.at&&s.end===t.end&&s.el.dataset.o===word){
       /* дата та же, а предложение вокруг неё уже о другом */
       const sent=A.sentence(txt,t,true),be=s.el._s??=was?sentOf(was.s,word):sent;
       if(sent!==be){const es=s.ids.map(ev).filter(Boolean),fit=x=>Math.max(0,...es.map(e=>S.same(e.text+' '+(e.s||''),x)));
         if(es.length===1&&es[0].mine||ed.ev[s.ids[0]]?.text){const a=S.about(txt,t);if(a.text&&(a.done||final)){const e=ed.ev[s.ids[0]];if(e?.text){e.text=a.text;e.s=a.s;a.quiet?e.quiet=1:delete e.quiet;}}}
+        else if(s.el._auto){const r=about();
+          if(r&&String(r.ids)!==String(s.ids)){s.ids.forEach(i=>{if(!r.ids?.includes(i))lost.add(i);});out.push({...born(t,r),auto:true});continue;}}
         else if(fit(sent)<.34&&fit(be)>=.34){const r=about();if(r?.make||r?.ids&&!r.ids.some(i=>s.ids.includes(i))){s.ids.forEach(i=>lost.add(i));out.push(born(t,r));continue;}}}
       out.push({...t,ids:s.ids,el:s.el});continue;}
     /* дату поправили */
@@ -125,7 +128,7 @@ function scan(b,final){
     /* число без года стояло здесь и раньше и ни с чем не связано: год, вписанный рядом, к нему не относится */
     if(!s&&ed.old.has(b.dataset.k+'|'+word)&&!/\d{4}/.test(word))continue;
     if(!s&&ed.old.has(b.dataset.k+'|'+word)&&was&&sentOf(was.s,word)===A.sentence(txt,t,true).trim())continue;
-    out.push(born(t,S.find(final&&!/[.;!?]\s*$/.test(txt)?txt.trimEnd()+'.':txt,t,{q:ed.q,own})));
+    out.push({...born(t,S.find(final&&!/[.;!?]\s*$/.test(txt)?txt.trimEnd()+'.':txt,t,{q:ed.q,own,head})),auto:true});
   }
   /* дату ещё набирают: пока она не дописана, ничего не уходит */
   if(!final)for(const s of spans)if(s.ids.length&&/\d/.test(s.el.textContent)&&!T.some(t=>t.at<s.end&&t.end>s.at))wait=true;
@@ -134,7 +137,7 @@ function scan(b,final){
   const key=l=>l.map(t=>`${t.at}:${t.end}:${t.ids?.length?t.ids.join(' '):'?'}`).join();
   if(key(out)!==key(spans)){
     const c=b===cur?caret(b):-1,f=document.createDocumentFragment();let last=0;
-    for(const t of out){f.append(txt.slice(last,t.at));const s=document.createElement('span');s.className='dt'+(t.ids?'':' seed');if(t.ids)s.dataset.e=t.ids.join(' ');s.dataset.o=s.textContent=txt.slice(t.at,t.end);s._s=A.sentence(txt,t,true);f.append(s);t.node=s;last=t.end;}
+    for(const t of out){f.append(txt.slice(last,t.at));const s=document.createElement('span');s.className='dt'+(t.ids?'':' seed');if(t.ids)s.dataset.e=t.ids.join(' ');s.dataset.o=s.textContent=txt.slice(t.at,t.end);s._s=A.sentence(txt,t,true);s._auto=t.auto||t.el?._auto;f.append(s);t.node=s;last=t.end;}
     f.append(txt.slice(last));if(txt.endsWith(' ')){const l=f.lastChild;if(l?.nodeType===3)l.data=l.data.replace(/ $/,'\u00a0');}
     b.replaceChildren(f);if(!b.textContent)b.append(document.createElement('br'));if(c>=0)place(b,c);
   }else for(const t of out)t.node=t.el||spans.find(s=>s.at===t.at)?.el;
@@ -143,7 +146,7 @@ function scan(b,final){
   strip(out.filter(t=>t.fresh&&t.ids&&t.node));
   lineUp();
 }
-const sentOf=(s,word)=>{const t=A.dates(s).find(t=>s.slice(t.at,t.end)===word);return t?A.sentence(s,t,true).trim():'';};
+const sentOf=(s,word)=>{const t=A.dates(s,true).find(t=>s.slice(t.at,t.end)===word);return t?A.sentence(s,t,true).trim():'';};
 const spansAt=w=>w.sig.split('|').at(-1).split(/,(?=\d+-\d+:)/).flatMap(x=>(x.split(':')[1]||'').split(',')).filter(Boolean);
 function born(t,r){
   if(!r)return {...t};if(r.ids)return {...t,ids:r.ids,fresh:true};
@@ -159,35 +162,37 @@ function want(){
   return A.group(ids.sort((a,b)=>a.period-b.period||n(a.date)-n(b.date)||(pos.get(a.id)??1e9)-(pos.get(b.id)??1e9)));
 }
 function strip(fresh=[]){
-  if(!va.contains(ed))return;const tr=track(),W=want(),L=[...tr.children].filter(x=>!x.classList.contains('bye')),used=new Set(),glow=new Map(),seats=[];
+  if(!va.contains(ed))return;const tr=track(),W=want(),L=[...tr.children].filter(x=>!x.classList.contains('bye')),used=new Set(),seats=[];
   for(const w of W){const ids=new Set(w.events.map(e=>e.id));let li=L.find(x=>!used.has(x)&&[...x._ids].some(i=>ids.has(i))),isNew=false;
-    if(!li){li=document.createElement('li');li.innerHTML='<button type="button" aria-pressed="false"><b></b><span></span></button><i></i>';isNew=true;}
+    if(!li){li=A.beads.make();isNew=true;}
     used.add(li);seats.push({li,w,ids,isNew});}
   const gone=L.filter(x=>!used.has(x)),big=gone.filter(x=>[...x._ids].some(i=>(ev(i)||{}).l>=3)&&!x._pass);
   for(const x of used)calmDown(x);
-  const old=new Map(L.map(x=>[x,[x.getBoundingClientRect().left,x.classList.contains('up')]])),leaving=gone.filter(x=>!big.includes(x));
+  const leaving=gone.filter(x=>!big.includes(x)),joined=new Map();
   /* важная дата не исчезает молча: точка предупреждает и даёт вернуть */
   for(const x of big)if(!x._warn){const sp=x.querySelector('span');x._was=sp.textContent;x.classList.add('warn');A.say(sp,'Важная дата. Вернуть');x._warn=setTimeout(()=>{x._pass=true;calmDown(x,true);if(ed)strip();},7000);x.onclick=e=>{e.stopPropagation();restore(x);};center(x);}
   const order=[...seats];for(const x of big){const i=L.indexOf(x),next=L.slice(i+1).find(y=>used.has(y)),k=next?order.findIndex(s=>s.li===next):order.length;order.splice(k<0?order.length:k,0,{li:x});}
-  for(const x of leaving)if(!x.classList.contains('bye')){const r=x.offsetLeft;x.classList.add('bye');x.style.cssText=`position:absolute;left:${r}px;pointer-events:none`;x.animate([{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(6px)'}],{duration:A.calm.matches?1:300,fill:'forwards'}).onfinish=()=>x.remove();}
-  order.forEach(({li,w,ids},k)=>{const at=tr.children[k];
-    if(w){li._ids=ids;const b=li.querySelector('b'),s=li.querySelector('span'),d=A.tiny(w.date),t=w.events[0].s||w.events[0].text;if(b.textContent!==d)b.textContent=d;if(s.textContent!==t)s.textContent=t;}
-    li.classList.toggle('up',k%2===0);li.classList.toggle('down',k%2===1);if(at!==li)tr.insertBefore(li,at||null);});
-  for(const x of tr.querySelectorAll('.bye'))tr.append(x);
-  tr.style.setProperty('--n',order.length);
-  if(!A.calm.matches)for(const [x,[l,up]] of old){if(!x.isConnected||x.classList.contains('bye'))continue;const r=x.getBoundingClientRect().left,d=l-r;if(r>innerWidth+200||r<-300)continue;
-    if(Math.abs(d)>1)x.animate([{transform:`translateX(${d}px)`},{transform:'none'}],{duration:520,easing:A.EASE});
-    if(up!==x.classList.contains('up')&&A.wide.matches)x.firstChild.animate([{opacity:0,filter:'blur(5px)'},{opacity:0,filter:'blur(5px)',offset:.3},{opacity:1,filter:'blur(0)'}],{duration:520});}
-  for(const t of fresh){const s=seats.find(s=>t.ids.some(i=>s.ids.has(i)));if(s&&!glow.has(s.li)){glow.set(s.li,1);light(t.node,s.li,s.isNew);}}
+  /* событие встало к тому, что уже было в этот день: узел раскрывается и показывает оба */
+  for(const t of fresh){const s=seats.find(s=>t.ids.some(i=>s.ids.has(i)));if(s&&!joined.has(s.li))joined.set(s.li,{t,s,id:t.ids.find(i=>s.ids.has(i))});}
+  const by=leaving.length?L.indexOf(leaving[0]):order.findIndex(s=>s.isNew);
+  A.beads.glide(tr,()=>{
+    for(const x of leaving)A.beads.sink(x);
+    order.forEach(({li,w,ids},k)=>{const at=tr.children[k];
+      if(w){li._ids=ids;A.beads.fill(li,w);}
+      li.classList.toggle('up',k%2===0);li.classList.toggle('down',k%2===1);li.classList.toggle('end',k===order.length-1);if(at!==li)tr.insertBefore(li,at||null);});
+    for(const x of tr.querySelectorAll('.bye'))tr.append(x);
+    tr.style.setProperty('--n',order.length);tr.style.setProperty('--x',tr.querySelector('li.open:not(.bye)')?.style.getPropertyValue('--m')||0);
+  },{wait:leaving.length?130:0,by:by<0?0:by});
+  for(const [li,{t,s,id}] of joined){if(li.classList.contains('many'))A.beads.open(tr,li,[id]);light(t.node,li,s.isNew,A.beads.dot(li,id));}
 }
 function calmDown(x,stay){if(!x._warn)return;clearTimeout(x._warn);x._warn=0;x.onclick=null;x.classList.remove('warn');if(!stay){x._pass=false;A.say(x.querySelector('span'),x._was);}}
-function center(li){const sc=li.closest('.strip-scroll');sc.scrollTo({left:li.offsetLeft-sc.clientWidth/2+60,behavior:A.calm.matches?'auto':'smooth'});}
+const center=li=>A.beads.center(li);
 /* дата понята: свет проходит по ней в тексте, уходит вниз и зажигает точку на ленте */
-function light(s,e,isNew){
+function light(s,e,isNew,dot){
   center(e);if(A.calm.matches)return;
   s.classList.add('glow');setTimeout(()=>s.classList.remove('glow'),1100);
-  if(isNew){e.firstChild.animate([{opacity:0,filter:'blur(6px)'},{opacity:0,filter:'blur(6px)',offset:.62},{}],{duration:1250,easing:'ease-out'});e.lastChild.animate([{transform:'scale(0)'},{transform:'scale(0)',offset:.6},{transform:'scale(2.1)',background:'var(--t)',offset:.74},{}],{duration:1250});}
-  const r=s.getBoundingClientRect(),y=r.bottom-1,T=900,line=va.querySelector('.strip-line'),dot=e.querySelector('i');if(y<0||y>innerHeight)return;
+  if(isNew){e.firstChild.animate([{opacity:0,filter:'blur(6px)'},{opacity:0,filter:'blur(6px)',offset:.62},{}],{duration:1250,easing:'ease-out'});dot.animate([{transform:'scale(0)'},{transform:'scale(0)',offset:.6},{transform:'scale(2.1)',background:'var(--t)',offset:.74},{}],{duration:1250});}
+  const r=s.getBoundingClientRect(),y=r.bottom-1,T=900,line=va.querySelector('.strip-line');if(y<0||y>innerHeight)return;
   Light.run({y:y-120,h:240,ms:T,draw:(q,p)=>{
     if(!dot.isConnected)return;
     const a=Math.min(1,q/.3),z=Math.max(0,(q-.3)/.5),m=z<1?z*z*(3-2*z):1,f=Math.max(0,(q-.8)/.2),L=line.getBoundingClientRect().top+.5,d=dot.getBoundingClientRect(),X=d.left+d.width/2;
@@ -275,14 +280,21 @@ for(const t of ['dragover','drop'])va.addEventListener(t,e=>{if(ed)e.preventDefa
 /* ---- жесты ---- */
 addEventListener('contextmenu',e=>{
   if(document.body.dataset.view!=='a'||e.target.closest('.menu,.mpan,a[href^="http"]'))return;e.preventDefault();e.stopImmediatePropagation();
-  if(lp||performance.now()<mute)return;ed?leave():enter(e.clientX,e.clientY);
+  if(lp||performance.now()<mute)return;ed?leave():start(e.clientX,e.clientY);
 },true);
 let lp=null,mute=0;
 va.addEventListener('touchstart',e=>{lp=null;if(ed||e.touches.length!==1||e.target.closest('.strip,a,.back,.orig'))return;const t=e.touches[0],me=lp={x:t.clientX,y:t.clientY,on:false};me.t=setTimeout(()=>{if(lp===me){me.on=true;A.held=true;navigator.vibrate?.(10);va.classList.add('near');}},360);},{passive:true});
 va.addEventListener('touchmove',e=>{const t=e.touches[0];if(lp&&!lp.on&&Math.hypot(t.clientX-lp.x,t.clientY-lp.y)>9){clearTimeout(lp.t);lp=null;}},{passive:true});
-va.addEventListener('touchend',e=>{const m=lp;if(!m)return;clearTimeout(m.t);lp=null;va.classList.remove('near');if(m.on){e.preventDefault();mute=performance.now()+500;enter(m.x,m.y);if(!ed)A.held=false;}},{passive:false});
+va.addEventListener('touchend',e=>{const m=lp;if(!m)return;clearTimeout(m.t);lp=null;va.classList.remove('near');if(m.on){e.preventDefault();mute=performance.now()+500;start(m.x,m.y);if(!ed)A.held=false;}},{passive:false});
 va.addEventListener('touchcancel',()=>{if(lp){clearTimeout(lp.t);if(lp.on)A.held=false;}lp=null;va.classList.remove('near');});
-addEventListener('pointerdown',e=>{if(ed&&!e.button&&!e.target.closest('.editing,.strip,.menu'))leave();},true);
+/* нажали на заголовок посреди правки: текст сменяется другой версией, и правка продолжается в ней */
+let carry=false;
+addEventListener('pointerdown',e=>{carry=false;if(ed&&!e.button&&!e.target.closest('.editing,.strip,.menu')){carry=!!e.target.closest('#flip');leave();}},true);
+va.addEventListener('click',e=>{if(carry&&e.target.closest('#flip'))start();carry=false;});
+/* пока версии сменяются, правка ждёт: она относится к той, что появится */
+function start(x,y){const f=A.ans.turned;f?f.then(()=>start(x,y)):enter(x,y);}
+/* лента под рукой, а каретка остаётся в тексте */
+va.addEventListener('mousedown',e=>{if(ed&&e.target.closest('.strip'))e.preventDefault();});
 addEventListener('keydown',e=>{if(!ed)return;
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();leave();return;}
   if((e.ctrlKey||e.metaKey)&&!e.altKey){const k=e.code;if(k==='KeyZ'||k==='KeyY'){e.preventDefault();k==='KeyY'||e.shiftKey?back(ed.redo,ed.undo):back(ed.undo,ed.redo);}else if(k==='KeyB'||k==='KeyI'||k==='KeyU')e.preventDefault();}

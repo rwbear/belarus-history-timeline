@@ -43,7 +43,7 @@ function page(q,nodes){
     </div></article>
   <div class="strip"><div class="veil" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <i class="strip-line"></i>
-    <div class="strip-scroll"><ol class="strip-track" style="--n:${nodes.length}">${nodes.map((n,i)=>`<li class="${i%2?'down':'up'}"><button type="button" aria-pressed="false" data-n="${i}"><b>${tiny(n.date)}</b><span>${esc(n.events[0].s||n.events[0].text)}</span></button><i></i></li>`).join('')}</ol></div></div>`;
+    <div class="strip-scroll"><ol class="strip-track" style="--n:${nodes.length}">${nodes.map((n,i)=>A.beads.html(n,i,i===nodes.length-1)).join('')}</ol></div></div>`;
   /* даты ленты, которых нет в полном тексте, идут отдельным списком */
   const text=t.querySelector('[data-secs]'),rest=nodes.filter(n=>!text.querySelector(`[data-n~="${n.i}"]`));
   if(rest.length)text.insertAdjacentHTML('afterend',`<section class="rest"><h3><button type="button" class="rest-b" aria-expanded="false" aria-controls="rest">${rest.length<nodes.length?'Другие даты':'Даты'}<small>${rest.length}</small>${CHEV}</button></h3><div class="fold" id="rest"><div><ul>${rest.map(n=>`<li><button type="button" class="dt" data-n="${n.i}">${full(n.date)}</button><span>${n.events.map(e=>esc(e.text)).join('. ')}</span></li>`).join('')}</ul></div></div></section>`);
@@ -53,12 +53,12 @@ function renderAnswer(q){curQ=q;brief=false;picked=[];aNodes=A.group(A.ofQ(q));v
 /* ответ на экране приводится к тому, что записано. Где текст тот же, меняются только связи: ничего не мигает и не сдвигается */
 function patch(el,to){
   const a=[...el.querySelectorAll('*')],b=[...to.querySelectorAll('*')];
-  if(a.length===b.length&&a.every((x,i)=>x.tagName===b[i].tagName&&x.textContent===b[i].textContent)){a.forEach((x,i)=>{for(const k of ['n','e','k'])if(b[i].dataset[k]!==x.dataset[k]){if(b[i].dataset[k]===undefined)delete x.dataset[k];else x.dataset[k]=b[i].dataset[k];}});return false;}
+  if(a.length===b.length&&a.every((x,i)=>x.tagName===b[i].tagName&&x.textContent===b[i].textContent)){a.forEach((x,i)=>{for(const k of ['n','e','k','ev'])if(b[i].dataset[k]!==x.dataset[k]){if(b[i].dataset[k]===undefined)delete x.dataset[k];else x.dataset[k]=b[i].dataset[k];}});return false;}
   el.replaceChildren(...to.childNodes);return true;
 }
 function refresh(){
   if(!curQ||va.querySelector('.editing'))return;picked=[];va.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
-  aNodes=A.group(A.ofQ(curQ));const t=page(curQ,aNodes),$1=s=>va.querySelector(s),$2=s=>t.querySelector(s);let moved=false;
+  part(null);aNodes=A.group(A.ofQ(curQ));const t=page(curQ,aNodes),$1=s=>va.querySelector(s),$2=s=>t.querySelector(s);let moved=false;
   for(const s of ['.short [data-text]','.full [data-text]'])moved=patch($1(s),$2(s))||moved;
   const tr=$1('.strip-track'),sc=tr.parentElement,x=sc.scrollLeft;if(patch(tr,$2('.strip-track')))sc.scrollLeft=x;tr.style.setProperty('--n',aNodes.length);
   const r=$1('.rest'),r2=$2('.rest'),open=r?.classList.contains('open');if(r&&r2)patch(r,r2);else if(r)r.remove();else if(r2)$1('.full [data-text]').after(r2);if(open&&r2&&$1('.rest'))unfold(true);
@@ -71,14 +71,14 @@ function turn(){
   const fade=calm.matches?null:tr.animate([{opacity:1},{opacity:0}],{duration:130,easing:'ease-in',fill:'forwards'});turning=true;
   swap(b,()=>{turning=false;if(q!==curQ)return;A.notes.flip(q);refresh();fade?.cancel();A.move(tr,{opacity:0,filter:'blur(4px)'},{duration:420});if(o.isConnected)A.move(o,{opacity:0,filter:'blur(3px)'},{duration:320});}).then(()=>{turning=false;});
 }
-let turning=false;
+let turning=false,turned=null;
 const hits=ids=>ids.flatMap(i=>[...va.querySelectorAll(`[data-n~="${i}"]`)]);
 function mark(ids,on){hits(ids).forEach(el=>el.classList.toggle('hi',on));}
-const mention=ids=>ids.flatMap(i=>[...va.querySelectorAll(`${brief?'.short':'.full'} [data-n~="${i}"]`)])[0];
-function toStrip(i,instant){
-  const sc=va.querySelector('.strip-scroll'),li=va.querySelector(`.strip button[data-n="${i}"]`).parentElement;
-  sc.scrollTo({left:li.offsetLeft-sc.clientWidth/2+60,behavior:instant||calm.matches?'auto':'smooth'});
-}
+const mention=(ids,evs=[])=>evs.length?va.querySelector(`${brief?'.short':'.full'} [data-e~="${evs[0]}"]`):ids.flatMap(i=>[...va.querySelectorAll(`${brief?'.short':'.full'} [data-n~="${i}"]`)])[0];
+const bead=i=>va.querySelector(`.strip button[data-n="${i}"]`).parentElement;
+function toStrip(i,instant){A.beads.center(bead(i),instant);}
+/* узел с несколькими событиями раскрывается вместе с выбором; evs — о каких из них речь */
+function part(i,evs=[]){const tr=va.querySelector('.strip-track');if(i===null){A.beads.open(tr,null);return;}A.beads.open(tr,bead(i),evs);}
 /* видимая часть текста — между шапкой и лентой */
 function unfold(on){const b=va.querySelector('.rest-b');b.setAttribute('aria-expanded',on);b.closest('.rest').classList.toggle('open',on);}
 function reveal(el){
@@ -86,40 +86,42 @@ function reveal(el){
   const r=el.getBoundingClientRect(),top=document.querySelector('.top').offsetHeight+24,bot=va.querySelector('.strip').getBoundingClientRect().top-72;
   if(r.top<top||r.bottom>bot)A.scroll(scrollY+r.top-(top+bot)/2+r.height/2,!!fresh);
 }
-async function select(ids,from){
-  const same=ids.join()===picked.join();
+async function select(ids,from,evs=[]){
+  const same=ids.join()===picked.join()&&!(from==='one');
   va.querySelectorAll('[data-n].on').forEach(el=>{el.classList.remove('on');if(el.closest('.strip'))el.setAttribute('aria-pressed','false');});
-  if(same&&from!=='link'){picked=[];return;}
+  if(same&&from!=='link'){picked=[];part(null);return;}
   picked=ids;
   hits(ids).forEach(el=>{el.classList.add('on');if(el.closest('.strip'))el.setAttribute('aria-pressed','true');});
-  toStrip(ids[0],from==='link');
-  if(from==='strip'){
+  part(ids[0],evs);toStrip(ids[0],from==='link');
+  if(from==='strip'||from==='one'){
     /* в кратком ответе есть не все даты — тогда показываем полный */
-    if(!mention(ids)&&brief&&!await flip())return;
-    const el=mention(ids);if(el&&picked===ids)reveal(el);
+    if(!mention(ids,evs)&&brief&&!await flip())return;
+    const el=mention(ids,evs)||mention(ids);if(el&&picked===ids)reveal(el);
   }
 }
 function flip(){
-  brief=!brief;const b=$('flip');b.setAttribute('aria-pressed',brief);
+  brief=!brief;const b=$('flip'),me={};b.setAttribute('aria-pressed',brief);
   say($('mode'),brief?'коротко':'полный ответ');
   const box=$('body');
-  return swap(box,()=>{box.querySelector('.short').hidden=!brief;box.querySelector('.full').hidden=brief;},{y:brief?8:-8}).then(ok=>ok!==false);
+  return turned=me.p=swap(box,()=>{box.querySelector('.short').hidden=!brief;box.querySelector('.full').hidden=brief;},{y:brief?8:-8}).then(ok=>{if(turned===me.p)turned=null;return ok!==false;});
 }
 const ids=b=>b.dataset.n.split(' ').map(Number);
 let sd=null,slid=false;
 va.addEventListener('click',e=>{
   if(e.target.closest('.orig')){if(!turning)turn();return;}
-  if(va.classList.contains('edits'))return;
+  if(va.classList.contains('edits')){const li=!slid&&e.target.closest('.strip-track li.many');slid=false;if(li){const tr=li.parentElement,one=e.target.closest('.also');A.beads.open(tr,li.classList.contains('open')&&!one?null:li,one?[one.dataset.ev]:[]);A.beads.center(li);}return;}
   if(e.target.closest('#flip')){flip();return;}
   const more=e.target.closest('.rest-b');if(more){unfold(more.getAttribute('aria-expanded')!=='true');return;}
-  const b=e.target.closest('[data-n]');if(b&&!b.closest('.editing')&&!(slid&&b.closest('.strip')))select(ids(b),b.closest('.strip')?'strip':'text');slid=false;});
+  const one=e.target.closest('.also');if(one){if(!slid)select(ids(one.parentElement.firstChild),'one',[one.dataset.ev]);slid=false;return;}
+  const b=e.target.closest('[data-n]');if(b&&!b.closest('.editing')&&!(slid&&b.closest('.strip')))select(ids(b),b.closest('.strip')?'strip':'text',b.dataset.e?b.dataset.e.split(' '):[]);slid=false;});
 va.addEventListener('pointerover',e=>{const b=e.target.closest('[data-n]');if(b&&e.pointerType==='mouse')mark(ids(b),true);});
 va.addEventListener('pointerout',e=>{const b=e.target.closest('[data-n]');if(b)mark(ids(b),false);});
-va.addEventListener('wheel',e=>{const sc=e.target.closest('.strip-scroll');if(!sc||Math.abs(e.deltaX)>Math.abs(e.deltaY)||sc.scrollWidth<=sc.clientWidth)return;e.preventDefault();sc.scrollLeft+=e.deltaY*(e.deltaMode===1?32:1);},{passive:false});
-/* ленту вопроса можно тянуть мышью */
-va.addEventListener('pointerdown',e=>{const sc=e.target.closest('.strip-scroll');slid=false;if(sc&&e.pointerType==='mouse'&&e.button===0)sd={sc,x:e.clientX,s:sc.scrollLeft};});
-addEventListener('pointermove',e=>{if(!sd)return;const dx=e.clientX-sd.x;if(Math.abs(dx)>5)slid=true;if(slid)sd.sc.scrollLeft=sd.s-dx;});
-addEventListener('pointerup',()=>{sd=null;});
+/* ленту вопроса тянут мышью и крутят колесом, и она катится так же, как большая */
+const strip_=()=>va.querySelector('.strip-scroll'),roll=A.coast({get:()=>strip_()?.scrollLeft||0,set:v=>{const s=strip_();if(s)s.scrollLeft=v;},max:()=>{const s=strip_();return s?s.scrollWidth-s.clientWidth:0;}});
+va.addEventListener('wheel',e=>{const sc=e.target.closest('.strip-scroll');if(!sc)return;if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||sc.scrollWidth<=sc.clientWidth){roll.stop();return;}e.preventDefault();const d=e.deltaY*(e.deltaMode===1?32:1),notch=e.deltaMode===1||Math.abs(d)>=80;roll.push(d*(notch?1.5:1.25),notch);},{passive:false});
+va.addEventListener('pointerdown',e=>{const sc=e.target.closest('.strip-scroll');slid=sc?Math.abs(roll.stop())>.25:false;if(sc&&e.pointerType==='mouse'&&e.button===0)sd={sc,x:e.clientX,s:sc.scrollLeft,on:false,h:A.hand(e.clientX,e.timeStamp)};});
+addEventListener('pointermove',e=>{const g=sd;if(!g)return;g.h.move(e.clientX,e.timeStamp);if(!g.on){if(Math.abs(e.clientX-g.x)<=5)return;g.on=slid=true;g.x=e.clientX;}g.sc.scrollLeft=g.s-(e.clientX-g.x);});
+for(const k of ['pointerup','pointercancel'])addEventListener(k,e=>{const g=sd;sd=null;if(g?.on)roll.toss(-g.h.end(e.timeStamp));});
 /* пока луч летит, Esc отменяет открытие */
 addEventListener('keydown',e=>{
   if(shot&&view==='q'&&e.key==='Escape'){location.hash='#/q';return;}
@@ -159,7 +161,7 @@ function show(v){
 function apply(h){
   if(h[0]==='q'&&+h[1]>=1&&+h[1]<=A.nq){
     show('a');if(built!==+h[1])renderAnswer(+h[1]);built=0;scrollTo(0,0);
-    const n=h[2]&&aNodes.find(n=>n.events.some(e=>e.id===h[2]));if(n)select([n.i],'link');
+    const n=h[2]&&aNodes.find(n=>n.events.some(e=>e.id===h[2]));if(n)select([n.i],'link',[h[2]]);
   }else if(h[0]==='q'){const from=view==='a'?curQ:0;renderWheel();show('q');wheel.fit();if(from)wheel.set(from-1);scrollTo(0,0);}
   else if(h[0]==='test'){
     show('test');scrollTo(0,0);
@@ -372,7 +374,7 @@ for(const t of ['touchmove','scroll','wheel'])addEventListener(t,stir,{capture:t
 addEventListener('resize',()=>prepare(300));
 wide.addEventListener('change',()=>{ready.clear();prepare(300);});
 
-A.ans={get nodes(){return aNodes;},get q(){return curQ;},get root(){return va;},toStrip,refresh,get brief(){return brief;}};
+A.ans={roll,get turned(){return turned;},get nodes(){return aNodes;},get q(){return curQ;},get root(){return va;},toStrip,refresh,get brief(){return brief;}};
 /* события или тексты изменились: подписи на колесе, заготовленный ответ и открытая страница */
 A.changed(()=>{wheel?.notes(noteOf);if(built)renderAnswer(built);else if(view==='a'&&!turning)refresh();});
 route();prepare(1100);
