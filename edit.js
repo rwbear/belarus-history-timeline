@@ -36,7 +36,7 @@ function enter(x,y){
   const q=A.ans.q,rec=N.get(q),on=rec&&!rec.off?rec:null;
   for(const d of b.querySelectorAll('.dt')){d.dataset.o=d.textContent;d.removeAttribute('role');d.removeAttribute('tabindex');}
   va.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
-  b.contentEditable='true';b.spellcheck=false;b.classList.add('editing');ed=b;A.held=true;va.dataset.look='focus';va.classList.add('edits','low');clearTimeout(lowT);
+  b.contentEditable='true';b.spellcheck=false;b.classList.add('editing');ed=b;A.held=true;va.dataset.look='focus';va.classList.add('edits','low');document.body.classList.add('quiet');clearTimeout(lowT);
   /* что было в начале: с этим сравнивается всё, что изменится */
   ed.q=q;ed.ev={};for(const id in on?.ev||{})ed.ev[id]={...on.ev[id]};ed.keep=new Set(on?.keep||[]);ed.rec=on;
   ed.was=new Map();ed.old=new Set();
@@ -52,10 +52,10 @@ function enter(x,y){
   focus();A.words.load();room();
 }
 function leave(){
-  if(!ed)return;A.beads.open(track(),null);clearTimeout(timer);hint(null);typing=false;
+  if(!ed)return;halt();A.beads.open(track(),null);clearTimeout(timer);hint(null);typing=false;
   if(ed.dirty)for(const b of blocks())if(changed(b))scan(b,true);
   const b=ed,q=b.q,rec=b.dirty?collect():null;ed=null;cur=null;
-  b.removeAttribute('contenteditable');b.classList.remove('editing');va.classList.remove('edits');if(!carry)va.classList.remove('low');
+  b.removeAttribute('contenteditable');b.classList.remove('editing');va.classList.remove('edits');if(!carry){va.classList.remove('low');document.body.classList.remove('quiet');}
   b.querySelectorAll('.cur').forEach(e=>e.classList.remove('cur'));const l=b.line;l.style.opacity=0;setTimeout(()=>l.remove(),250);
   b.querySelectorAll('.dt.seed').forEach(e=>e.replaceWith(...e.childNodes));b.normalize();
   for(const s of b.querySelectorAll('span.dt')){s.setAttribute('role','button');s.tabIndex=0;}
@@ -204,7 +204,7 @@ function light(s,e,isNew,dot){
   if(!small.matches)center(e);if(A.calm.matches)return;
   s.classList.add('glow');setTimeout(()=>s.classList.remove('glow'),1100);
   if(isNew){e.firstChild.animate([{opacity:0,filter:'blur(6px)'},{opacity:0,filter:'blur(6px)',offset:.62},{}],{duration:1250,easing:'ease-out'});dot.animate([{transform:'scale(0)'},{transform:'scale(0)',offset:.6},{transform:'scale(2.1)',background:'var(--t)',offset:.74},{}],{duration:1250});}
-  const r=s.getBoundingClientRect(),y=r.bottom-1,T=900,line=va.querySelector('.strip-line');if(y<0||y>innerHeight)return;
+  const r=s.getBoundingClientRect(),y=r.bottom-1,T=900,line=va.querySelector('.strip-line');if(y<0||y>document.documentElement.clientHeight)return;
   /* ленты не видно: свет проходит под датой и гаснет на ней же */
   if(small.matches){Light.run({y:y-50,h:100,ms:640,draw:(q,p)=>{if(!s.isConnected)return;const a=Math.min(1,q/.5),e=1-(1-a)**3,f=Math.max(0,(q-.5)/.5),b=s.getBoundingClientRect();p.move(b.bottom-51);p.beam(b.left,b.left+b.width*e,b.bottom-1,{o:.9*(1-f)**2,from:.15+.5*f,w:1.6,glow:.7});}});return;}
   Light.run({y:y-120,h:240,ms:T,draw:(q,p)=>{
@@ -292,20 +292,42 @@ va.addEventListener('paste',e=>{if(!ed)return;e.preventDefault();const l=e.clipb
 for(const t of ['dragover','drop'])va.addEventListener(t,e=>{if(ed)e.preventDefault();});
 
 /* ---- клавиатура телефона ----
-   Видимая часть экрана — visualViewport. Под текстом добавляется столько места, сколько закрыла клавиатура: последние строки тоже можно поднять.
-   Строка с кареткой подводится, только когда она ушла за край, и сразу с запасом: иначе экран ехал бы на каждой строке */
+   Как в обычном блокноте: пока строке есть куда опускаться, страница стоит; дошла до нижней границы — страница поднимается ровно на строку,
+   и граница остаётся на месте. Граница на строку выше края: каретка никогда не уходит под клавиатуру, и Safari незачем двигать страницу самому.
+   Положение считается в координатах документа (visualViewport.pageTop): когда открыта клавиатура, Safari сдвигает видимую часть внутри окна,
+   и координаты окна с экраном не совпадают.
+   Под текстом добавляется столько места, сколько закрыла клавиатура: последние строки тоже можно поднять */
 let roomT=0,pad=0,lowT=0;
 const shut=()=>vv?Math.max(0,Math.round(document.documentElement.clientHeight-vv.height)):0;
+const pageTop=()=>vv?vv.pageTop:scrollY,docTop=e=>{let y=0;for(;e;e=e.offsetParent)y+=e.offsetTop;return y;};
 function caretBox(){
   const s=getSelection();if(!s.rangeCount)return null;const r=s.getRangeAt(0).cloneRange();r.collapse(false);let b=[...r.getClientRects()].at(-1);if(b?.height)return b;
   if(r.startContainer.nodeType===3&&r.startOffset){r.setStart(r.startContainer,r.startOffset-1);b=[...r.getClientRects()].at(-1);if(b?.height)return b;}
   return cur?.getBoundingClientRect()||null;
 }
+/* доводка: пружина без отскока. Новая строка на ходу лишь переставляет цель, скорость сохраняется */
+const ride={raf:0,left:0,v:0,last:0};
+function halt(){cancelAnimationFrame(ride.raf);ride.raf=0;ride.left=ride.v=0;}
+function glide(by){
+  ride.left=by;if(ride.raf)return;ride.last=0;ride.v=0;
+  ride.raf=requestAnimationFrame(function f(t){
+    const dt=Math.min(.04,ride.last?(t-ride.last)/1000:.016),w=26;ride.last=t;
+    /* left — сколько осталось, v — скорость; точное решение, от частоты кадров не зависит */
+    const c=-ride.v+w*ride.left,e=Math.exp(-w*dt),left=(ride.left+c*dt)*e,v=-(c-w*(ride.left+c*dt))*e;
+    const end=Math.abs(left)<.4&&Math.abs(v)<14,y=scrollY;scrollTo(0,y+ride.left-(end?0:left)+(ride.part||0));
+    ride.part=end?0:y+ride.left-left+(ride.part||0)-scrollY;if(Math.abs(ride.part)>2)ride.part=0;
+    ride.left=end?0:left;ride.v=end?0:v;ride.raf=end?0:requestAnimationFrame(f);
+  });
+}
+for(const e of ['touchstart','wheel'])addEventListener(e,halt,{passive:true});
 function reveal(){
-  if(!ed||!small.matches||vv&&vv.scale>1.05)return;const c=caretBox();if(!c)return;
-  const top=vv?vv.offsetTop:0,h=vv?vv.height:innerHeight,a=Math.max(top+20,document.querySelector('.top').getBoundingClientRect().bottom+8),z=top+h;
-  const by=c.bottom>z-20?c.bottom-(z-Math.min(104,h*.3)):c.top<a?c.top-a-28:0;
-  if(Math.abs(by)>1)A.scroll(scrollY+by,true);
+  if(!ed||!small.matches||vv&&vv.scale>1.05)return;const c=caretBox(),a=va.querySelector('.ans');if(!c)return;
+  const y=docTop(a)+c.top-a.getBoundingClientRect().top-pageTop(),z=y+c.height,H=vv?vv.height:innerHeight,line=Math.min(40,H*.12);
+  const low=H-16-line,top=16+line,by=z>low?z-low:y<top?y-top:0;
+  if(!by){if(ride.raf)halt();return;}
+  /* за самый край — сразу, в том же кадре; остальное плавно */
+  const now=A.calm.matches?by:z>H-12?z-(H-12):y<8?y-8:0;
+  if(now)scrollBy(0,now);if(Math.abs(by-now)>.5)glide(by-now);else halt();
 }
 function room(){
   clearTimeout(roomT);if(!small.matches&&!pad)return;
@@ -325,10 +347,10 @@ va.addEventListener('focusout',()=>{const b=ed;if(!b||!small.matches)return;setT
 /* пока меняются версии ответа, клавиатуру держит незаметное поле: иначе она закрылась бы и открылась снова */
 let keep=null;
 function hold(){
-  if(!small.matches)return;keep=document.createElement('input');keep.className='ed-keep';keep.tabIndex=-1;keep.setAttribute('aria-hidden','true');keep.autocomplete='off';keep.style.top=(vv?vv.offsetTop+vv.height/2:innerHeight/2)+'px';document.body.append(keep);keep.focus({preventScroll:true});
+  if(!small.matches)return;keep=document.createElement('input');keep.className='ed-keep';keep.tabIndex=-1;keep.setAttribute('aria-hidden','true');keep.autocomplete='off';keep.style.top=pageTop()+(vv?vv.height:innerHeight)*.4+'px';document.body.append(keep);keep.focus({preventScroll:true});
   clearTimeout(lowT);lowT=setTimeout(free,2200);
 }
-function free(){clearTimeout(lowT);keep?.remove();keep=null;if(!ed)va.classList.remove('low');}
+function free(){clearTimeout(lowT);keep?.remove();keep=null;if(!ed){va.classList.remove('low');document.body.classList.remove('quiet');}}
 
 /* ---- жесты ---- */
 addEventListener('contextmenu',e=>{
