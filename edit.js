@@ -122,6 +122,8 @@ function scan(b,final){
       if(r?.ids){out.push({...t,ids:r.ids,fresh:true});continue;}
     }
     if(!s&&ed.old.has(b.dataset.k+'|'+word)&&!final)continue;
+    /* число без года стояло здесь и раньше и ни с чем не связано: год, вписанный рядом, к нему не относится */
+    if(!s&&ed.old.has(b.dataset.k+'|'+word)&&!/\d{4}/.test(word))continue;
     if(!s&&ed.old.has(b.dataset.k+'|'+word)&&was&&sentOf(was.s,word)===A.sentence(txt,t,true).trim())continue;
     out.push(born(t,S.find(final&&!/[.;!?]\s*$/.test(txt)?txt.trimEnd()+'.':txt,t,{q:ed.q,own})));
   }

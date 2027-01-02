@@ -537,6 +537,7 @@ body[data-view=q] .veil-top{display:none}
 .wh-core text.mid{fill:var(--t);transition-duration:.12s}
 .wh-sec.mid{color:var(--t);transition-duration:.12s}
 /* возврат: ответ гаснет поверх уже живого колеса, линия дат уходит обратно в кольцо */
+#v-a{overflow-x:clip}/* строки въезжают сбоку и не должны раздвигать страницу */
 #v-a.leaving{position:fixed;left:0;right:0;z-index:4;pointer-events:none}
 #v-a.leaving *{pointer-events:none}
 .light{position:fixed;top:0;z-index:5;color:var(--t);pointer-events:none;will-change:transform}
